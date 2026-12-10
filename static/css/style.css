@@ -252,3 +252,58 @@ tr:hover td { background: #f7fbff; }
   .sm-search input { width: 100%; }
   .sm-search { width: 100%; }
 }
+
+/* ===== 用户端：取件总览（三类状态 + 身份码） ===== */
+.overview-card {
+  background: linear-gradient(135deg, #eaf3ff 0%, #f6fbff 100%);
+  border-color: #cfe0f5;
+}
+.phase-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 620px) { .phase-grid { grid-template-columns: 1fr; } }
+.phase-item {
+  background: #fff; border: 1px solid var(--border); border-radius: 12px;
+  padding: 14px 10px; text-align: center; cursor: pointer;
+  transition: transform .12s, box-shadow .12s;
+}
+.phase-item:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(43,108,176,.12); }
+.phase-num { font-size: 30px; font-weight: 700; line-height: 1.1; }
+.phase-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.phase-transit .phase-num { color: #f2994a; }
+.phase-proxy .phase-num { color: #2d9cdb; }
+.phase-signed .phase-num { color: #27ae60; }
+.phase-item.active { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(43,108,176,.15); }
+.phase-detail { margin-top: 14px; }
+.phase-detail .pd-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  border-bottom: 1px dashed var(--border); font-size: 13px;
+}
+.phase-detail .pd-row:last-child { border-bottom: none; }
+.phase-detail .pd-main { flex: 1 1 auto; min-width: 0; }
+.phase-detail .pd-main b { color: var(--primary); }
+
+.identity-bar {
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  background: #fff; border: 1px solid #cfe0f5; border-radius: 12px; padding: 14px 18px;
+}
+.identity-bar .qr-wrap { margin: 0; flex: 0 0 auto; }
+.identity-bar .ib-main { flex: 1 1 180px; }
+.identity-code-big {
+  font-size: 34px; font-weight: 700; letter-spacing: 8px; color: var(--primary);
+  font-variant-numeric: tabular-nums; line-height: 1;
+}
+.identity-hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+.identity-empty { color: var(--muted); font-size: 13px; }
+
+/* 店员端登录弹层 */
+.gate-mask {
+  position: fixed; inset: 0; background: rgba(20,40,70,.45); z-index: 9999;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.gate-mask.hidden { display: none; }
+.gate-box {
+  background: #fff; border-radius: 14px; padding: 26px; width: 100%; max-width: 380px;
+  box-shadow: 0 20px 60px rgba(20,40,70,.3);
+}
+.gate-box h2 { margin: 0 0 6px; font-size: 18px; }
+.gate-actions { display: flex; gap: 10px; margin-top: 16px; }
+.gate-actions .btn { flex: 1; }

@@ -10,15 +10,45 @@
   <header class="topbar">
     <div class="brand"><span class="logo">驿</span> 驿站取件系统 · 用户端</div>
     <nav class="nav">
-      <a href="/user" class="active">我的包裹</a>
-      <a href="/map">货架地图</a>
-      <a href="/staff">店员端</a>
-      <a href="/admin">管理端</a>
-      <a href="/display">大屏</a>
+      <a href="javascript:void(0)" id="navStaffGate">店员端</a>
     </nav>
   </header>
 
-  <div class="container" style="max-width: 760px;">
+  <div class="container" style="max-width: 1000px;">
+    <!-- 取件总览：三类状态在身份码上方，一目了然 -->
+    <div class="card overview-card">
+      <div class="flex-between">
+        <h2 style="margin:0;">📦 我的取件总览</h2>
+        <button class="btn ghost sm" id="btnOverviewRefresh">刷新</button>
+      </div>
+
+      <!-- 三类状态：显示在身份码上方 -->
+      <div class="phase-grid mt" id="phaseGrid">
+        <div class="phase-item phase-transit" data-phase="transit">
+          <div class="phase-num" id="phaseTransit">0</div>
+          <div class="phase-label">🚚 在途快递</div>
+        </div>
+        <div class="phase-item phase-proxy" data-phase="proxy">
+          <div class="phase-num" id="phaseProxy">0</div>
+          <div class="phase-label">🤝 代取件</div>
+        </div>
+        <div class="phase-item phase-signed" data-phase="signed">
+          <div class="phase-num" id="phaseSigned">0</div>
+          <div class="phase-label">✅ 已签收快递</div>
+        </div>
+      </div>
+      <div class="phase-detail hidden" id="phaseDetail"></div>
+
+      <!-- 身份码 -->
+      <div class="identity-bar mt" id="identityBar">
+        <div class="qr-wrap"><div id="overviewQr"></div></div>
+        <div class="ib-main">
+          <div class="identity-code-big" id="overviewIdentity">—— —— ——</div>
+          <div class="identity-hint" id="overviewIdentityHint">在下方「① 绑定手机号」后展示你的长期取件身份码</div>
+        </div>
+      </div>
+    </div>
+
     <!-- 绑定手机号 -->
     <div class="card">
       <h2>① 绑定手机号（可多号）</h2>
@@ -142,6 +172,27 @@
       </div>
       <button class="btn block ghost" id="btnEx">提交反馈</button>
       <div id="exMsg"></div>
+    </div>
+  </div>
+
+  <!-- 店员端登录门禁 -->
+  <div class="gate-mask hidden" id="staffGateMask">
+    <div class="gate-box">
+      <h2>店员端登录</h2>
+      <p class="muted small">请输入店员账号密码，验证通过后方可进入店员端。</p>
+      <div class="field">
+        <label>账号</label>
+        <input id="gateUser" value="staff" placeholder="staff">
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input id="gatePwd" type="password" placeholder="店员密码">
+      </div>
+      <div id="gateMsg"></div>
+      <div class="gate-actions">
+        <button class="btn ghost" id="gateCancel">取消</button>
+        <button class="btn" id="gateOk">进入店员端</button>
+      </div>
     </div>
   </div>
 

@@ -9,6 +9,18 @@ const db = cloud.database;
 
 const STATUS_TEXT = { pending: '待取', picked: '已取', expired: '滞留', exception: '异常' };
 
+// 用户端三类快递状态：在途 / 代取件 / 已签收（供总览卡片使用）
+// - 已签收：picked / signed
+// - 代取件：显式标记 proxy_name 或 proxy=true 的包裹
+// - 在途：其余未签收的包裹（待取 / 滞留 / 异常等在站流转中的件）
+const PHASE_TEXT = { transit: '在途', proxy: '代取件', signed: '已签收' };
+function parcelPhase(p) {
+  if (!p) return 'transit';
+  if (p.status === 'picked' || p.status === 'signed') return 'signed';
+  if (p.proxy_name || p.proxy === true || p.pickup_type === 'proxy') return 'proxy';
+  return 'transit';
+}
+
 // 管理密码（课程演示用简化方案；生产应改用云服务 Auth）
 const ADMIN_PWD = 'admin123';
 const STAFF_PWD = 'staff123';

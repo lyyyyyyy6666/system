@@ -3,6 +3,90 @@ let lastPhone = '', lastIdentity = '';
 let tokenTimer = null;
 let pickupMap = null;        // 货架地图实例
 let myParcels = [];          // 当前用户名下的包裹（供地图规划用）
+let lastAccount = null;      // 当前用户账号（供总览身份码 / 三态统计用）
+
+// 静态站与 Flask 版链接前缀：静态站用 xxx.html，Flask 用 /xxx
+function mapLink(no) {
+  var isStatic = /\.html$/i.test(location.pathname);
+  return (isStatic ? 'map.html?shelf=' : '/map?shelf=') + encodeURIComponent(no);
+}
+function staffLink() {
+  var isStatic = /\.html$/i.test(location.pathname);
+  return isStatic ? 'staff.html' : '/staff';
+}
+
+// ---- 首页总览：三类状态 + 身份码 ----
+function renderOverview(account, parcels) {
+  var list = parcels || [];
+  var counts = { transit: 0, proxy: 0, signed: 0 };
+  list.forEach(function (p) { counts[parcelPhase(p)]++; });
+  if (qs('phaseTransit')) qs('phaseTransit').textContent = counts.transit;
+  if (qs('phaseProxy')) qs('phaseProxy').textContent = counts.proxy;
+  if (qs('phaseSigned')) qs('phaseSigned').textContent = counts.signed;
+
+  if (account) {
+    lastAccount = account;
+    if (qs('overviewIdentity')) qs('overviewIdentity').textContent = account.identity_code || '—— —— ——';
+    if (qs('overviewIdentityHint')) {
+      qs('overviewIdentityHint').textContent = '已绑定手机号：' + ((account.phones || []).join('、') || '—');
+    }
+    if (account.identity_qr_token) renderQR('overviewQr', account.identity_qr_token);
+  }
+  window._overviewParcels = list;
+}
+
+function showPhaseDetail(phase) {
+  var box = qs('phaseDetail');
+  if (!box) return;
+  var list = (window._overviewParcels || []).filter(function (p) { return parcelPhase(p) === phase; });
+  document.querySelectorAll('.phase-item').forEach(function (el) {
+    el.classList.toggle('active', el.getAttribute('data-phase') === phase);
+  });
+  if (!list.length) {
+    box.innerHTML = '<p class="muted small">暂无' + (PHASE_TEXT[phase] || '') + '快递</p>';
+    box.classList.remove('hidden');
+    return;
+  }
+  var html = '';
+  list.forEach(function (p) {
+    html += '<div class="pd-row"><div class="pd-main">运单 <b>' + (p.tracking_no || '—') +
+      '</b> · 取件码 <b>' + (p.pickup_code || '—') + '</b>' +
+      (p.shelf_no ? ' · 货架 ' + p.shelf_no : '') + '</div>' +
+      '<span class="tag ' + p.status + '">' + (STATUS_TEXT[p.status] || p.status) + '</span></div>';
+  });
+  box.innerHTML = html;
+  box.classList.remove('hidden');
+}
+
+(function bindOverviewEvents() {
+  document.querySelectorAll('.phase-item').forEach(function (el) {
+    el.addEventListener('click', function () { showPhaseDetail(el.getAttribute('data-phase')); });
+  });
+  var refresh = qs('btnOverviewRefresh');
+  if (refresh) refresh.onclick = function () { if (qs('minePhone') && qs('minePhone').value.trim()) loadMine(); };
+})();
+
+// ---- 店员端门禁：点击「店员端」先验证账密 ----
+(function bindStaffGate() {
+  var nav = qs('navStaffGate');
+  var mask = qs('staffGateMask');
+  if (!nav || !mask) return;
+  nav.addEventListener('click', function () { mask.classList.remove('hidden'); qs('gatePwd').focus(); });
+  var close = function () { mask.classList.add('hidden'); showMsg('gateMsg', ''); };
+  qs('gateCancel').onclick = close;
+  mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !mask.classList.contains('hidden')) close(); });
+  qs('gateOk').onclick = function () {
+    var user = qs('gateUser').value.trim();
+    var pwd = qs('gatePwd').value;
+    var ok = false;
+    if (typeof STAFF_PWD !== 'undefined' && pwd === STAFF_PWD) ok = true;
+    if (typeof ADMIN_PWD !== 'undefined' && pwd === ADMIN_PWD) ok = true;
+    if (!ok) { showMsg('gateMsg', '密码错误（店员 staff123 / 管理员 admin123）', 'err'); return; }
+    try { localStorage.setItem('pickgo_role', user || 'staff'); } catch (e) {}
+    location.href = staffLink();
+  };
+})();
 
 // ---- 地图初始化 ----
 try {
@@ -69,6 +153,10 @@ qs('btnBind').onclick = async function () {
     lastPhone = phone; lastIdentity = account.identity_code;
     qs('minePhone').value = phone;
     qs('mineIdentity').value = account.identity_code;
+
+    // 顶部总览：身份码 + 三类状态（绑定后立即拉取该账号包裹）
+    renderOverview(account, []);
+    loadMine();
   } catch (e) { showMsg('bindMsg', '操作失败：' + (e.message || e), 'err'); }
 };
 
@@ -100,6 +188,10 @@ function renderMine(account, parcels) {
   const list = qs('mineList');
   const phones = (account.phones || []).join('、');
   myParcels = parcels || [];
+
+  // 顶部总览：三类状态数量 + 身份码
+  renderOverview(account, myParcels);
+
   let html = '<p class="muted small">账号「' + account.name + '」 · 绑定手机号：' + phones +
     ' · 身份码 ' + account.identity_code + '</p>';
   if (parcels.length === 0) {
@@ -117,7 +209,7 @@ function renderMine(account, parcels) {
       '<td><span class="tag ' + p.status + '">' + (STATUS_TEXT[p.status] || p.status) + '</span></td>' +
       '<td>' + maskName(p.recipient_name) + '</td>' +
       '<td class="small muted">' + p.recipient_phone + '</td>' +
-      '<td>' + (p.shelf_no ? '<a href="/map?shelf=' + p.shelf_no + '">' + p.shelf_no + '</a>' : '—') + '</td>' +
+      '<td>' + (p.shelf_no ? '<a href="' + mapLink(p.shelf_no) + '">' + p.shelf_no + '</a>' : '—') + '</td>' +
       '<td><strong>' + p.pickup_code + '</strong></td>' +
       '<td class="small muted">' + (p.registered_at ? new Date(p.registered_at).toLocaleString() : '') + '</td>' +
       '</tr>';
