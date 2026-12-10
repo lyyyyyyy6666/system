@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>货架地图 · 驿站取件系统</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">驿</span> 驿站取件系统 · 货架地图</div>
+    <nav class="nav">
+      <a href="/user">用户端</a>
+      <a href="/map" class="active">货架地图</a>
+      <a href="/staff">店员端</a>
+      <a href="/admin">管理端</a>
+      <a href="/display">大屏</a>
+    </nav>
+  </header>
+
+  <div class="container" style="max-width: 1240px;">
+    <div class="card">
+      <div class="flex-between">
+        <h2 style="margin:0;">📍 驿站货架地图与取件路线</h2>
+        <span class="muted small">占用数据 60 秒自动刷新</span>
+      </div>
+      <p class="muted small mt" style="margin-top:8px;">
+        输入货架号可定位；把多个货架号填进下面的输入框，可算出<strong>最优取件顺序</strong>并在图上画出带编号的路线。
+      </p>
+
+      <div class="card mt" style="background:#f7fbff; border-style:dashed;">
+        <div class="flex-between" style="margin-bottom:10px;">
+          <h3 style="margin:0;">🧭 多件取件路线规划</h3>
+          <button class="btn sm" id="btnPlan">规划最优路线</button>
+        </div>
+        <div class="field" style="margin-bottom:8px;">
+          <label>要取的货架号（逗号或空格分隔，例：245, 120, 301）</label>
+          <input id="planInput" placeholder="245, 120, 301, 88">
+        </div>
+        <div id="planMsg" class="msg hidden"></div>
+      </div>
+
+      <div id="shelfMap" class="mt"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+  <script src="/static/js/cloud.js"></script>
+  <script src="/static/js/shelfmap-layout.js"></script>
+  <script src="/static/js/shelfmap.js"></script>
+  <script>
+    var api = ShelfMap.mount('#shelfMap', { refreshMs: 60000 });
+
+    // 规划路线
+    qs('btnPlan').onclick = function () {
+      var raw = qs('planInput').value.trim();
+      if (!raw) { showMsg('planMsg', '请输入至少一个货架号', 'err'); return; }
+      var nos = raw.split(/[\s,，;；]+/).filter(Boolean);
+      var bad = nos.filter(function (n) { return !ShelfMap.has(n); });
+      if (bad.length) { showMsg('planMsg', '这些货架号不存在：' + bad.join('、'), 'err'); return; }
+      var res = api.plan(nos);
+      if (!res) { showMsg('planMsg', '规划失败，请重试', 'err'); return; }
+      var m = (res.length / 680 * 38).toFixed(0);
+      showMsg('planMsg', '已规划 ' + res.steps.length + ' 件，建议走 ' + res.gate.name + ' 门，总路程约 ' + m + ' 米', 'ok');
+    };
+
+    // 深链：map.html?shelf=245  或  map.html?plan=245,120
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var s = q.get('shelf');
+      var p = q.get('plan');
+      if (p) { qs('planInput').value = p; qs('btnPlan').click(); }
+      else if (s) { api.focus(s); }
+    })();
+  </script>
+</body>
+</html>

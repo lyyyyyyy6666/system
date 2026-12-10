@@ -618,6 +618,11 @@ def page_display():
     return render_template('display.html')
 
 
+@app.route('/map')
+def page_map():
+    return render_template('map.html')
+
+
 # ------------------------------------------------------------------
 # API：认证
 # ------------------------------------------------------------------

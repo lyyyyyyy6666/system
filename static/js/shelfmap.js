@@ -55,35 +55,61 @@
     if (pair[1] != null) addCell(pair[1], x0 + TOP_HALF, y, TOP_HALF - 1, L.TOP_ROW_H, desc + ' 右');
   }
 
-  L.TOP_R1.forEach(function (p, i) { pushTopPair(i, 0, p); });
-  L.TOP_R2.forEach(function (p, i) { pushTopPair(i, 1, p); });
+  L.TOP_R12.forEach(function (m, ci) {
+    pushTopPair(ci, 0, [m[0], m[1]]);
+    pushTopPair(ci, 1, [m[2], m[3]]);
+  });
 
-  // 第 3、4 排：{ col, pair }，格子仍按左右两半摆放
-  function pushLoose(o, y, desc) {
-    if (!o || !o.pair) return;
-    var x0 = L.TOP_COLS[o.col] - TOP_HALF;
-    if (o.pair[0] != null) addCell(o.pair[0], x0, y, TOP_HALF - 1, L.TOP_ROW_H, desc + ' 左');
-    if (o.pair[1] != null) addCell(o.pair[1], x0 + TOP_HALF, y, TOP_HALF - 1, L.TOP_ROW_H, desc + ' 右');
-  }
-  L.TOP_R3.forEach(function (o) { pushLoose(o, L.TOP_R34_Y[0], '顶部第 3 排'); });
-  L.TOP_R4.forEach(function (o) { pushLoose(o, L.TOP_R34_Y[1], '顶部第 4 排'); });
+  // 第 3、4 排：按列号定位的零散双号
+  L.TOP_R34.forEach(function (o) {
+    pushTopPair(o.col, 2, o.r3);
+    pushTopPair(o.col, 3, o.r4);
+  });
 
-  /* --- 东侧 9 条竖列 --- */
+  /* --- 右上一列 164~160 --- */
+  L.TOPRIGHT_NOS.forEach(function (no, i) {
+    addCell(no, L.TOPRIGHT_X, L.TOPRIGHT_Y0 + i * L.TOPRIGHT_DY, L.TOPRIGHT_W, L.TOPRIGHT_H,
+      '右上竖列 · 第 ' + (i + 1) + ' 格');
+  });
+
+  /* --- 东侧中部：单号列 / 双号列混排 --- */
   L.EAST_COLS.forEach(function (col, gi) {
+    if (col.single) {
+      col.single.forEach(function (no, i) {
+        addCell(no, col.x, (col.y0 || L.EAST_Y0) + i * L.EAST_DY, L.EAST_CW, L.EAST_CH,
+          '东侧中部第 ' + (gi + 1) + ' 列 · 上起第 ' + (i + 1) + ' 格');
+      });
+      return;
+    }
     col.rows.forEach(function (r, i) {
-      var y = L.EAST_Y0 + i * L.EAST_DY;
-      var desc = '东侧第 ' + (gi + 1) + ' 列 · 上起第 ' + (i + 1) + ' 格';
+      var y = (col.y0 != null ? col.y0 : L.EAST_Y0) + i * L.EAST_DY;
+      var desc = '东侧中部第 ' + (gi + 1) + ' 列 · 上起第 ' + (i + 1) + ' 格';
       if (r[0] != null) addCell(r[0], col.x, y, L.EAST_CW, L.EAST_CH, desc + ' 左');
       if (r[1] != null) addCell(r[1], col.x + L.EAST_CW + 1, y, L.EAST_CW, L.EAST_CH, desc + ' 右');
     });
   });
 
-  /* --- 东侧下方零散小段 --- */
+  (L.EAST_ODD || []).forEach(function (o) {
+    addCell(o.no, o.x, o.y, o.w, o.h, "东侧零散单格");
+  });
+
+  /* 104/95 单格 */
+  var esm = L.EAST_SINGLE_MID;
+  if (esm) {
+    (Array.isArray(esm) ? esm : [esm]).forEach(function (m) {
+      addCell(m.no, m.x, m.y, m.w, m.h, '东侧中部单格');
+      if (m.no2 != null) addCell(m.no2, m.x + m.w + 1, m.y, m.w, m.h, '东侧中部单格');
+    });
+  }
+
+  /* --- 东侧下部：单/双号混排 --- */
   (L.EAST_LOW || []).forEach(function (blk, gi) {
     blk.rows.forEach(function (r, i) {
-      var y = blk.y + i * L.EAST_DY;
-      if (r[0] != null) addCell(r[0], blk.x, y, L.EAST_CW, L.EAST_CH, '东侧下方第 ' + (gi + 1) + ' 段 左');
-      if (r[1] != null) addCell(r[1], blk.x + L.EAST_CW + 1, y, L.EAST_CW, L.EAST_CH, '东侧下方第 ' + (gi + 1) + ' 段 右');
+      if (!r) return;
+      var y = L.EAST_LOW_Y0 + i * L.EAST_LOW_DY;
+      var desc = '东侧下方第 ' + (gi + 1) + ' 列 · 上起第 ' + (i + 1) + ' 格';
+      if (r[0] != null) addCell(r[0], blk.x, y, L.EAST_CW, L.EAST_CH, desc + ' 左');
+      if (r[1] != null) addCell(r[1], blk.x + L.EAST_CW + 1, y, L.EAST_CW, L.EAST_CH, desc + ' 右');
     });
   });
 
@@ -95,19 +121,32 @@
 
   /* --- 顶部列号牌 266~281（本身即货架号，位于每列最上方） --- */
   L.TOP_HEAD.forEach(function (no, i) {
-    addCell(no, L.TOP_COLS[i] - TOP_HALF, 44, L.TOP_CW - 2, 16, '顶部列号 · 第 ' + (i + 1) + ' 列');
+    addCell(no, L.TOP_COLS[i] - TOP_HALF, L.TOP_HEAD_Y, L.TOP_CW - 2, 16, '顶部列号 · 第 ' + (i + 1) + ' 列');
   });
 
-  /* --- 柱位 / 其他 --- */
-  L.PILLAR_NOS.forEach(function (no, i) {
-    addCell(no, L.PILLAR_X, L.PILLAR_Y0 + i * L.PILLAR_DY, L.PILLAR_W, L.PILLAR_H, '东墙柱位');
+  /* --- 东墙内侧竖排 --- */
+  L.PILLAR_A_NOS.forEach(function (no, i) {
+    addCell(no, L.PILLAR_X, L.PILLAR_Y0 + i * L.PILLAR_DY, L.PILLAR_W, L.PILLAR_H, '东墙内侧上排');
+  });
+  L.PILLAR_B_NOS.forEach(function (no, i) {
+    addCell(no, L.PILLAR_B_X, L.PILLAR_B_Y0 + i * L.PILLAR_B_DY, L.PILLAR_W, 22, "东墙内侧下排");
+  });
+  (L.STAIR_NOS || []).forEach(function (no, i) {
+    addCell(no, L.STAIR_X, L.STAIR_Y0 + i * L.STAIR_DY, L.STAIR_W, L.STAIR_H, "柜台区右侧竖排");
   });
   L.MISC.forEach(function (m) { addCell(m.no, m.x, m.y, m.w, m.h, m.desc); });
+  (L.BOTTOM_EXTRA || []).forEach(function (no, i) {
+    addCell(no, L.BOTTOM_X0 + i * L.BOTTOM_DX, L.BOTTOM_Y + 22, L.BOTTOM_W, L.BOTTOM_H, "西侧横排 · 下排");
+  });
   L.BOTTOM_NOS.forEach(function (no, i) {
+    if (no == null) return;
     addCell(no, L.BOTTOM_X0 + i * L.BOTTOM_DX, L.BOTTOM_Y, L.BOTTOM_W, L.BOTTOM_H, '西侧横排');
   });
   L.DIAG_NOS.forEach(function (no, i) {
-    addCell(no, L.DIAG_X0 + i * L.DIAG_DX, L.DIAG_Y0 + i * L.DIAG_DY, L.DIAG_W, L.DIAG_H, '西南斜排');
+    addCell(no, L.DIAG_X0 + i * L.DIAG_DX, L.DIAG_Y0 + i * L.DIAG_DY, L.DIAG_W, L.DIAG_H, '斜墙内侧斜排');
+  });
+  L.DIAG2_NOS.forEach(function (no, i) {
+    addCell(no, L.DIAG2_X0 + i * L.DIAG2_DX, L.DIAG2_Y0 + i * L.DIAG2_DY, L.DIAG2_W, L.DIAG2_H, '底斜墙斜排');
   });
 
   /* ============================ 2. 寻路网格 ============================ */

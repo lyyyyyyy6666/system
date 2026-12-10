@@ -4,17 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>货架地图 · 驿站取件系统</title>
-  <link rel="stylesheet" href="static/css/style.css">
+  <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="logo">驿</span> 驿站取件系统 · 货架地图</div>
     <nav class="nav">
-      <a href="user.html">用户端</a>
-      <a href="map.html" class="active">货架地图</a>
-      <a href="staff.html">店员端</a>
-      <a href="admin.html">管理端</a>
-      <a href="display.html">大屏</a>
+      <a href="/user">用户端</a>
+      <a href="/map" class="active">货架地图</a>
+      <a href="/staff">店员端</a>
+      <a href="/admin">管理端</a>
+      <a href="/display">大屏</a>
     </nav>
   </header>
 
@@ -45,9 +45,9 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
-  <script src="static/js/cloud.js"></script>
-  <script src="static/js/shelfmap-layout.js"></script>
-  <script src="static/js/shelfmap.js"></script>
+  <script src="/static/js/cloud.js"></script>
+  <script src="/static/js/shelfmap-layout.js"></script>
+  <script src="/static/js/shelfmap.js"></script>
   <script>
     var api = ShelfMap.mount('#shelfMap', { refreshMs: 60000 });
 

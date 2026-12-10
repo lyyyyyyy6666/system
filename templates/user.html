@@ -11,6 +11,7 @@
     <div class="brand"><span class="logo">驿</span> 驿站取件系统 · 用户端</div>
     <nav class="nav">
       <a href="/user" class="active">我的包裹</a>
+      <a href="/map">货架地图</a>
       <a href="/staff">店员端</a>
       <a href="/admin">管理端</a>
       <a href="/display">大屏</a>
@@ -104,6 +105,16 @@
       </div>
     </div>
 
+    <!-- 货架地图（多件取件路线） -->
+    <div class="card mt">
+      <div class="flex-between">
+        <h2 style="margin:0;">⑤ 货架地图 · 取件路线</h2>
+        <button class="btn sm" id="btnMapPlan">规划我的取件路线</button>
+      </div>
+      <p class="muted small">按真实货架编号 1~281 布局；查到「我的包裹」后，可一键算出多件的最优取件顺序并在图上画出带序号的路线。</p>
+      <div id="shelfMap" class="mt"></div>
+    </div>
+
     <!-- 异常反馈 -->
     <div class="card mt">
       <h2>④ 异常反馈</h2>
@@ -137,6 +148,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
   <script src="/static/js/cloud.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="/static/js/shelfmap-layout.js"></script>
+  <script src="/static/js/shelfmap.js"></script>
   <script src="/static/js/user.js"></script>
 </body>
 </html>
