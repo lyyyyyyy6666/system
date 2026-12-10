@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理端 · 驿站取件系统</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">驿</span> 驿站取件系统 · 管理端</div>
+    <nav class="nav">
+      <a href="/user">用户端</a>
+      <a href="/staff">店员端</a>
+      <a href="/admin" class="active">管理端</a>
+      <a href="/display">大屏</a>
+    </nav>
+  </header>
+
+  <!-- 登录 -->
+  <div class="container hidden" id="loginBox" style="max-width: 420px; padding-top: 60px;">
+    <div class="card">
+      <h2>管理员登录</h2>
+      <div class="field">
+        <label>账号</label>
+        <input id="loginUser" placeholder="admin" value="admin">
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input id="loginPwd" type="password" placeholder="admin123" value="admin123">
+      </div>
+      <button class="btn block" id="btnLogin">登录</button>
+      <div id="loginMsg"></div>
+    </div>
+  </div>
+
+  <!-- 看板 -->
+  <div class="container hidden" id="dashBox">
+    <div class="flex-between" style="margin-bottom:16px;">
+      <h1 style="font-size:18px;">数据看板</h1>
+      <button class="btn ghost sm" id="btnLogout">退出</button>
+    </div>
+
+    <div class="grid grid-3">
+      <div class="card stat"><div class="num" id="sTotal">0</div><div class="label">包裹总量</div></div>
+      <div class="card stat warn"><div class="num" id="sPending">0</div><div class="label">待取</div></div>
+      <div class="card stat success"><div class="num" id="sPicked">0</div><div class="label">已取</div></div>
+      <div class="card stat danger"><div class="num" id="sExpired">0</div><div class="label">滞留</div></div>
+      <div class="card stat"><div class="num" id="sException">0</div><div class="label">异常</div></div>
+      <div class="card stat"><div class="num" id="sTodayIn">0</div><div class="label">今日入库</div></div>
+      <div class="card stat success"><div class="num" id="sTodayOut">0</div><div class="label">今日出库</div></div>
+    </div>
+
+    <div class="grid grid-2 mt">
+      <div class="card">
+        <h2>今日入库时段分布（高峰分析）</h2>
+        <canvas id="hourChart" height="220"></canvas>
+      </div>
+      <div class="card">
+        <h2>货架占用（分区）</h2>
+        <div id="zoneList"></div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h2>通知记录（含微信订阅消息预留）</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>渠道</th><th>标题</th><th>内容</th><th>状态</th><th>时间</th></tr></thead>
+          <tbody id="notifyTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 订单自动导入 -->
+    <div class="card mt">
+      <div class="flex-between">
+        <h2 style="margin:0;">订单自动导入（模拟淘宝订单流）</h2>
+        <button class="btn ghost sm" id="btnSyncOrders">同步新订单</button>
+      </div>
+      <p class="muted small">点击同步，模拟「网购新订单自动导入」并自动登记入库；真实淘宝对接待资质。</p>
+      <div id="syncMsg"></div>
+      <div style="overflow-x:auto;" class="mt">
+        <table>
+          <thead><tr><th>平台</th><th>订单号</th><th>运单号</th><th>收件人</th><th>手机号</th><th>状态</th><th>同步时间</th></tr></thead>
+          <tbody id="orderTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="/static/js/admin.js"></script>
+</body>
+</html>
