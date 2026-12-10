@@ -43,53 +43,26 @@
     BY_NO[key] = c;
   }
 
-  /* --- 顶部落位：每列一个"标签"，标签内左右两格各放一个号 --- */
-  var TOP_HALF = L.TOP_CW;
-
-  function pushTopPair(ci, rowIndex, pair) {
-    if (!pair) return;
-    var y = L.TOP_ROWS_Y[rowIndex];
-    var x0 = L.TOP_LX[ci], x1 = L.TOP_RX[ci];
-    var desc = '顶部第 ' + (rowIndex + 1) + ' 排 · 第 ' + (ci + 1) + ' 列';
-    if (pair[0] != null) addCell(pair[0], x0, y, L.TOP_CW, L.TOP_ROW_H, desc + ' 左');
-    if (pair[1] != null) addCell(pair[1], x1, y, L.TOP_CW, L.TOP_ROW_H, desc + ' 右');
-  }
-
-  L.TOP_R12.forEach(function (m, ci) {
-    pushTopPair(ci, 0, [m[0], m[1]]);
-    pushTopPair(ci, 1, [m[2], m[3]]);
+  /* --- 顶部标签区：逐格实测坐标表（一格一坐标，不再按列推算）--- */
+  (L.TOP_BOXES || []).forEach(function (b) {
+    addCell(b[0], b[1], b[2], b[3], b[4], '顶部标签格');
   });
 
-  // 第 3 排：偏里的零散双号（y 用 TOP_ROWS_Y[2]）
-  (L.TOP_R34 || []).forEach(function (o) {
-    pushTopPair(o.col, 2, o.r3);
+  /* --- 左墙竖排 265~262 --- */
+  (L.LEFT_WALL_BOX || []).forEach(function (b) {
+    addCell(b[0], b[1], b[2], b[3], b[4], '西墙贴边竖排');
   });
-  // 第 4 / 5 排（更靠里的一两对）
-  (L.TOP_R4 || []).forEach(function (o) {
-    var x0 = L.TOP_LX[o.col], x1 = L.TOP_RX[o.col], y = L.TOP_Y4;
-    var d = '顶部第 4 排 · 第 ' + (o.col + 1) + ' 列';
-    if (o.r4[0] != null) addCell(o.r4[0], x0, y, L.TOP_CW, L.TOP_ROW_H, d + ' 左');
-    if (o.r4[1] != null) addCell(o.r4[1], x1, y, L.TOP_CW, L.TOP_ROW_H, d + ' 右');
-  });
-  (L.TOP_R5 || []).forEach(function (o) {
-    var x0 = L.TOP_LX[o.col], x1 = L.TOP_RX[o.col], y = L.TOP_Y5;
-    var d = '顶部第 5 排 · 第 ' + (o.col + 1) + ' 列';
-    if (o.r5[0] != null) addCell(o.r5[0], x0, y, L.TOP_CW, L.TOP_ROW_H, d + ' 左');
-    if (o.r5[1] != null) addCell(o.r5[1], x1, y, L.TOP_CW, L.TOP_ROW_H, d + ' 右');
-  });
-  (L.TOP_R3_EXTRA || []).forEach(function (o) {
-    var x0 = L.TOP_LX[o.col], x1 = L.TOP_RX[o.col];
-    var d = '顶部第 3 排延伸 · 第 ' + (o.col + 1) + ' 列';
-    if (o.r[0] != null) addCell(o.r[0], x0, o.y, L.TOP_CW, L.TOP_ROW_H, d + ' 左');
-    if (o.r[1] != null) addCell(o.r[1], x1, o.y, L.TOP_CW, L.TOP_ROW_H, d + ' 右');
+
+  /* --- 西侧横排 261~257 --- */
+  (L.WEST_ROW_BOX || []).forEach(function (b) {
+    addCell(b[0], b[1], b[2], b[3], b[4], '西侧横排');
   });
 
   /* --- 右上 164~160 竖列 + 165 单格 --- */
-  L.TOPRIGHT_NOS.forEach(function (no, i) {
-    addCell(no, L.TOPRIGHT_X, L.TOPRIGHT_Y0 + i * L.TOPRIGHT_DY, L.TOPRIGHT_W, L.TOPRIGHT_H,
-      '右上竖列 · 第 ' + (i + 1) + ' 格');
+  (L.EAST_TOP_BOX || []).forEach(function (b) {
+    addCell(b[0], b[1], b[2], b[3], b[4], '东墙内侧上段竖排');
   });
-  if (L.TOP_ONE) addCell(L.TOP_ONE.no, L.TOP_ONE.x, L.TOP_ONE.y, L.TOP_ONE.w, L.TOP_ONE.h, '大件区左侧单格');
+  if (L.G165_BOX) addCell(165, L.G165_BOX[0], L.G165_BOX[1], L.G165_BOX[2], L.G165_BOX[3], '大件区左侧单格');
 
   /* --- 中部网格：左侧单列 + 右侧双号列 --- */
   (L.MID_LEFTS || []).forEach(function (col) {
@@ -109,15 +82,19 @@
     col.pairs.forEach(function (r, i) {
       var y = (L.MID_YS && L.MID_YS[i] != null) ? L.MID_YS[i] : L.MID_Y0 + i * L.MID_DY;
       var cw = col.pairW || L.CELL_W;
+      var ch = (col.h || L.CELL_H);
       var lx = (col.lx && col.lx[0] != null) ? col.lx[0] : col.x;
       var rx = (col.lx && col.lx[1] != null) ? col.lx[1] : col.x + cw;
       var d = '中部第 ' + (gi + 1) + ' 列 · 上起第 ' + (i + 1) + ' 格';
-      if (r[0] != null) addCell(r[0], lx, y, cw, L.CELL_H, d + ' 左');
-      if (r[1] != null) addCell(r[1], rx, y, cw, L.CELL_H, d + ' 右');
+      if (r[0] != null) addCell(r[0], lx, y, cw, ch, d + ' 左');
+      if (r[1] != null) addCell(r[1], rx, y, cw, ch, d + ' 右');
     });
   });
   (L.MID_LAST || []).forEach(function (m) {
     addCell(m.no, m.x, m.y, L.CELL_W, 26.0, '中部最下一排单格');
+  });
+  (L.MID_L132 || []).forEach(function (b) {
+    addCell(b[0], b[1], b[2], 16.4, 30.0, '中部 128 列左列下段');
   });
 
   (L.PILLAR_MARK || []).forEach(function (m) {
@@ -132,9 +109,11 @@
       if (!r) return;
       var y = (blk.ys && blk.ys[i] != null) ? blk.ys[i] : y0 + i * dy;
       var cw = blk.pairW || L.CELL_W;
+      var lx = (blk.lx && blk.lx[0] != null) ? blk.lx[0] : blk.x;
+      var rx = (blk.lx && blk.lx[1] != null) ? blk.lx[1] : blk.x + cw;
       var d = '中部下方第 ' + (gi + 1) + ' 列 · 上起第 ' + (i + 1) + ' 格';
-      if (r[0] != null) addCell(r[0], blk.x, y, cw, L.CELL_H, d + ' 左');
-      if (r[1] != null) addCell(r[1], blk.x + cw, y, cw, L.CELL_H, d + ' 右');
+      if (r[0] != null) addCell(r[0], lx, y, cw, L.CELL_H, d + ' 左');
+      if (r[1] != null) addCell(r[1], rx, y, cw, L.CELL_H, d + ' 右');
     });
     (blk.then || []).forEach(function (t, i) {
       var d2 = '中部下方第 ' + (gi + 1) + ' 列 · 下起第 ' + (i + 1) + ' 格';
@@ -144,16 +123,9 @@
   });
   if (L.D37) addCell(L.D37.no, L.D37.x, L.D37.y, L.D37.w, L.D37.h, '斜排道路内侧单格');
 
-  /* --- 左贴边竖排 262~265 --- */
-  L.LEFT_COL_NOS.forEach(function (no, i) {
-    addCell(no, L.LEFT_COL_X, L.LEFT_COL_Y0 + i * L.LEFT_COL_DY, L.LEFT_COL_W, L.LEFT_COL_H,
-      '西侧贴边竖排 · 第 ' + (i + 1) + ' 格');
-  });
-
-  /* --- 顶部大框 266~281（本身即货架号） --- */
-  L.TOP_HEAD.forEach(function (no, i) {
-    addCell(no, (L.TOP_HEAD_X ? L.TOP_HEAD_X[i] : L.TOP_COLS[i]), L.TOP_HEAD_Y, L.TOP_HEAD_W, L.TOP_HEAD_H,
-      '顶部列号 · 第 ' + (i + 1) + ' 列');
+  /* --- 顶部大框 266~281（逐格实测） --- */
+  (L.TOP_HEAD_BOX || []).forEach(function (b) {
+    addCell(b[0], b[1], b[2], b[3], b[4], '顶部大框');
   });
 
   /* --- 东墙内侧竖排 --- */
@@ -165,8 +137,8 @@
     addCell(no, L.PILLAR_B_X, y, L.PILLAR_B_W || L.PILLAR_W, L.PILLAR_B_H || 22,
       "东墙内侧下排");
   });
-  (L.STAIR_NOS || []).forEach(function (no, i) {
-    addCell(no, L.STAIR_X, L.STAIR_Y0 + i * L.STAIR_DY, L.STAIR_W, L.STAIR_H, "柜台区右侧竖排");
+  (L.STAIR_BOX || []).forEach(function (b) {
+    addCell(b[0], b[1], b[2], b[3], b[4], "柜台区右侧竖排");
   });
   L.MISC.forEach(function (m) {
     if (m.no === '500') return;           // 500 大件区不在 grid 里占格，只做背景标注
@@ -175,24 +147,21 @@
   (L.BOTTOM_EXTRA || []).forEach(function (no, i) {
     addCell(no, L.BOTTOM_X0 + i * L.BOTTOM_DX, L.BOTTOM_Y + 22, L.BOTTOM_W, L.BOTTOM_H, "西侧横排 · 下排");
   });
-  L.BOTTOM_NOS.forEach(function (no, i) {
-    if (no == null) return;
-    addCell(no, L.BOTTOM_X0 + i * L.BOTTOM_DX, L.BOTTOM_Y, L.BOTTOM_W, L.BOTTOM_H, '西侧横排');
-  });
   L.DIAG_NOS.forEach(function (no, i) {
     addCell(no, L.DIAG_START.x + i * L.DIAG_DX, L.DIAG_START.y + i * L.DIAG_DY,
       L.DIAG_W, L.DIAG_H, '斜墙内侧斜排', L.DIAG_ANG);
   });
   L.DIAG2_NOS.forEach(function (no, i) {
-    var cx = L.DIAG2_START.x + i * L.DIAG2_DX, cy = L.DIAG2_START.y + i * L.DIAG2_DY;
-    addCell(no, cx - L.DIAG2_W / 2, cy - L.DIAG2_H / 2,
+    addCell(no, L.DIAG2_START.x + i * L.DIAG2_DX, L.DIAG2_START.y + i * L.DIAG2_DY,
       L.DIAG2_W, L.DIAG2_H, '底斜墙斜排', L.DIAG2_ANG);
   });
 
   /* ============================ 2. 寻路网格 ============================ */
 
-  var GRID = 4;
+  var GRID = 2;
   var COLS = Math.ceil(W / GRID), ROWS = Math.ceil(H / GRID);
+  /* 行人半径：寻路时把障碍向外扩这么多，保证路线走在过道正中、不贴边 */
+  var BODY_R = 1.8;
 
   function inPoly(x, y, poly) {
     var inside = false;
@@ -206,6 +175,7 @@
   function dist(ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return Math.sqrt(dx * dx + dy * dy); }
 
   var _grid = null;
+  var _mainMask = null;   // 主连通分量：保证每个取件点都能从某个门走到
 
   function buildGrid() {
     if (_grid) return _grid;
@@ -235,8 +205,19 @@
       }
     });
 
-    // 3) 货架 = 障碍（外扩 2px，留出贴边余量）
-    CELLS.forEach(function (cell) { markRect(g, cell.x - 2, cell.y - 2, cell.w + 4, cell.h + 4); });
+    // 3) 货架格 = 障碍（外扩行人半径，保证路线不压格子、不穿格）
+    var nBox = 0;
+    if (L.BOXES && L.BOXES.length) {
+      /* 用自动识别出的 274 个真实红框作为障碍 —— 这是「路线穿货架」的根治办法：
+         只要框在，任何路径都不可能从格子内部穿过，只能走框与框之间的过道 */
+      L.BOXES.forEach(function (b) {
+        markRect(g, b[0] - BODY_R, b[1] - BODY_R, b[2] + BODY_R * 2, b[3] + BODY_R * 2);
+        nBox++;
+      });
+    }
+    CELLS.forEach(function (cell) {
+      markRect(g, cell.x - BODY_R, cell.y - BODY_R, cell.w + BODY_R * 2, cell.h + BODY_R * 2);
+    });
 
     // 4) 验件台 / 刻蚀机 / 打印区 = 障碍
     markRect(g, L.DESK.x, L.DESK.y, L.DESK.w, L.DESK.h);
@@ -244,6 +225,7 @@
     markRect(g, L.PRINTER.x - 4, L.PRINTER.y - 4, L.PRINTER.w + 8, L.PRINTER.h + 8);
 
     _grid = g;
+    _mainMask = computeMain(g);
     return g;
   }
 
@@ -262,7 +244,7 @@
   function nearestFree(g, x, y) {
     var c0 = Math.round(x / GRID), r0 = Math.round(y / GRID);
     if (isFree(g, c0, r0)) return [c0, r0];
-    for (var rad = 1; rad < 14; rad++) {
+    for (var rad = 1; rad < 24; rad++) {
       for (var dr = -rad; dr <= rad; dr++) {
         for (var dc = -rad; dc <= rad; dc++) {
           if (Math.abs(dr) !== rad && Math.abs(dc) !== rad) continue;
@@ -271,6 +253,53 @@
       }
     }
     return [c0, r0];
+  }
+
+  /* 主连通分量：以各门为种子做 4 邻接 BFS，取可达格最多的一片作为「主场地」。
+     取件点必须落在这里，否则会落在被墙/框围死的孤岛，导致整条路线规划不出来。 */
+  function computeMain(g) {
+    var best = null, bestN = 0;
+    var D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    L.GATES.forEach(function (gt) {
+      var k = nearestFree(g, gt.x, gt.y);
+      var i = k[1] * COLS + k[0];
+      if (g[i]) return;
+      var mask = new Uint8Array(COLS * ROWS);
+      var q = [i], n = 0;
+      mask[i] = 1;
+      while (q.length) {
+        var cur = q.pop(); n++;
+        var r = (cur / COLS) | 0, c = cur % COLS;
+        for (var d = 0; d < 4; d++) {
+          var nc = c + D4[d][0], nr = r + D4[d][1];
+          if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+          var ni = nr * COLS + nc;
+          if (!g[ni] && !mask[ni]) { mask[ni] = 1; q.push(ni); }
+        }
+      }
+      if (n > bestN) { bestN = n; best = mask; }
+    });
+    return best || new Uint8Array(COLS * ROWS);
+  }
+
+  /* 把取件点吸附到主场地里的自由格：先就近找，找不到再向外螺旋搜 */
+  function mainFree(g, x, y) {
+    var k = nearestFree(g, x, y);
+    var i = k[1] * COLS + k[0];
+    if (_mainMask && _mainMask[i]) return k;
+    var c0 = Math.round(x / GRID), r0 = Math.round(y / GRID);
+    for (var rad = 1; rad < 120; rad++) {
+      for (var dr = -rad; dr <= rad; dr++) {
+        for (var dc = -rad; dc <= rad; dc++) {
+          if (Math.abs(dr) !== rad && Math.abs(dc) !== rad) continue;
+          var c = c0 + dc, r = r0 + dr;
+          if (c < 0 || c >= COLS || r < 0 || r >= ROWS) continue;
+          var idx = r * COLS + c;
+          if (!g[idx] && _mainMask && _mainMask[idx]) return [c, r];
+        }
+      }
+    }
+    return k;
   }
 
   var DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
@@ -344,25 +373,26 @@
     return pts.reverse();
   }
 
-  /* 取件点：货架旁最近的通道格（优先下方/侧面，避免压在货架里） */
+  /* 取件点：站在货架「正前方」的过道里，而不是格子中间
+   * 4 个方向各探一步，选「离框最近且真的是空地」的那个点；
+   * 这样高亮圈会落在过道上，和图上红框不会错位。 */
   function pickupPoint(cell, g) {
     var cx = cell.x + cell.w / 2, cy = cell.y + cell.h / 2;
+    var pad = 7;                       // 站在框外 7px
     var cands = [
-      [cx, cell.y + cell.h + 10],
-      [cell.x + cell.w + 10, cy],
-      [cell.x - 10, cy],
-      [cx, cell.y - 10],
-      [cx, cell.y + cell.h + 22],
-      [cell.x + cell.w + 22, cy]
+      [cx, cell.y + cell.h + pad],     // 下
+      [cx, cell.y - pad],              // 上
+      [cell.x + cell.w + pad, cy],     // 右
+      [cell.x - pad, cy]               // 左
     ];
-    var best = null, bestD = Infinity;
     for (var i = 0; i < cands.length; i++) {
-      var k = nearestFree(g, cands[i][0], cands[i][1]);
+      var k = mainFree(g, cands[i][0], cands[i][1]);
       var px = k[0] * GRID + GRID / 2, py = k[1] * GRID + GRID / 2;
-      var d = dist(px, py, cx, cy);
-      if (d < bestD) { bestD = d; best = [px, py]; }
+      // 必须真的靠近目标框，否则说明这个方向被墙/别的框堵死
+      if (dist(px, py, cx, cy) < Math.max(cell.w, cell.h) + pad * 3) return [px, py];
     }
-    return best || [cx, cy];
+    var kk = mainFree(g, cx, cy + cell.h + pad);
+    return [kk[0] * GRID + GRID / 2, kk[1] * GRID + GRID / 2];
   }
 
   function simplify(pts) {
@@ -555,8 +585,11 @@
     this.el.innerHTML =
       '<div class="sm-toolbar">' +
         '<div class="sm-search">' +
-          '<input class="sm-input" placeholder="货架号，如 245 / 110 / 301" maxlength="8">' +
+          '<input class="sm-input sm-locate-input" placeholder="单件定位：245 / 110 / 301" maxlength="8">' +
           '<button class="btn sm sm-locate" type="button">定位</button>' +
+          '<span class="sm-search-sep"></span>' +
+          '<input class="sm-input sm-plan-input" placeholder="多件规划：245,110,301">' +
+          '<button class="btn sm sm-plan" type="button">规划路线</button>' +
         '</div>' +
         '<div class="sm-legend">' +
           PALETTE.map(function (p) {
@@ -571,7 +604,8 @@
 
     this.canvas = this.el.querySelector('.sm-canvas');
     this.panel = this.el.querySelector('.sm-panel');
-    this.input = this.el.querySelector('.sm-input');
+    this.input = this.el.querySelector('.sm-locate-input');
+    this.planInput = this.el.querySelector('.sm-plan-input');
 
     this.el.querySelector('.sm-locate').addEventListener('click', function () {
       var v = self.input.value.trim();
@@ -579,6 +613,21 @@
     });
     this.input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') self.el.querySelector('.sm-locate').click();
+    });
+
+    /* 多件最优路线规划：支持逗号 / 中文逗号 / 顿号 / 空格分隔 */
+    function parseNos(v) {
+      return String(v || '').split(/[,，、\s]+/).map(function (s) { return s.trim(); })
+        .filter(function (s) { return !!s && !!BY_NO[s]; });
+    }
+    this.el.querySelector('.sm-plan').addEventListener('click', function () {
+      var nos = parseNos(self.planInput.value);
+      if (!nos.length) { self.planInput.focus(); return; }
+      self.planInput.value = nos.join(',');
+      self.planRoute(nos);
+    });
+    this.planInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') self.el.querySelector('.sm-plan').click();
     });
 
     this.render();
@@ -639,6 +688,12 @@
     return s;
   }
 
+  /* 找一个编号对应的「精确框」（自动识别/匹配来的），没有就退回按键坐标 */
+  var BOXM = null;
+  function boxOf(no) {
+    return (L.BOXMAP && L.BOXMAP[no]) ? L.BOXMAP[no] : null;
+  }
+
   ShelfMap.prototype.render = function () {
     var self = this;
     var out = [];
@@ -669,10 +724,9 @@
       });
       out.push('<polygon points="' + pl(L.OUTER) + '" fill="none" stroke="#7d8ba1" stroke-width="13" stroke-linejoin="round"/>');
       out.push('<polygon points="' + pl(L.OUTER) + '" fill="none" stroke="#6d7b90" stroke-width="2" stroke-linejoin="round" opacity="0.35"/>');
-      L.TOP_HEAD.forEach(function (no, i) {
-        var x = L.TOP_COLS[i];
-        out.push('<rect x="' + (x - 14) + '" y="42" width="28" height="17" rx="2" fill="#f4f7fb" stroke="#e0e8f2"/>' +
-          '<text x="' + x + '" y="54" text-anchor="middle" font-size="9.5" fill="#6b7a90" pointer-events="none">' + no + '</text>');
+      (L.TOP_HEAD_BOX || []).forEach(function (b) {
+        out.push('<rect x="' + b[1] + '" y="' + b[2] + '" width="' + b[3] + '" height="' + b[4] + '" rx="2" fill="#f4f7fb" stroke="#e0e8f2"/>' +
+          '<text x="' + (b[1] + b[3] / 2) + '" y="' + (b[2] + b[4] / 2 + 3.5) + '" text-anchor="middle" font-size="9.5" fill="#6b7a90" pointer-events="none">' + b[0] + '</text>');
       });
       out.push('<rect x="632" y="196" width="38" height="104" rx="3" fill="#eaf3ff" stroke="#c2d8f2"/>' +
         '<text x="651" y="190" text-anchor="middle" font-size="9" fill="#8b98ad" pointer-events="none">500 大件</text>');
@@ -751,12 +805,33 @@
       out.push('<path d="' + roundPath(r.path, 12) + '" fill="none" stroke="#f2994a" stroke-width="3.2" ' +
         'stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 7" opacity="0.95" marker-end="url(#smArrow)"/>');
       out.push('<circle cx="' + r.gate.x + '" cy="' + r.gate.y + '" r="5" fill="#27ae60" stroke="#fff" stroke-width="2"/>');
-      if (r.steps.length > 1) {
-        r.steps.forEach(function (s, i) {
-          var pt = s.at;
-          out.push('<g class="sm-step">' +
-            '<circle cx="' + fmt(pt[0]) + '" cy="' + fmt(pt[1]) + '" r="10" fill="#f2994a" stroke="#fff" stroke-width="2.2"/>' +
-            '<text x="' + fmt(pt[0]) + '" y="' + fmt(pt[1] + 3.6) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">' + (i + 1) + '</text></g>');
+      r.steps.forEach(function (s, i) {
+        var pt = s.at;
+        out.push('<g class="sm-step">' +
+          '<circle cx="' + fmt(pt[0]) + '" cy="' + fmt(pt[1]) + '" r="10" fill="#f2994a" stroke="#fff" stroke-width="2.2"/>' +
+          '<text x="' + fmt(pt[0]) + '" y="' + fmt(pt[1] + 3.6) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">' + (i + 1) + '</text></g>');
+      });
+    }
+
+    /* ---------- 精确定位环：用实测框画，保证圈住的正是那个格子 ---------- */
+    if (BASE_IMAGE) {
+      var mark = null;
+      if (this.active) mark = BY_NO[this.active];
+      if (mark) {
+        var bb = boxOf(mark.no) || [mark.x, mark.y, mark.w, mark.h];
+        out.push('<g class="sm-focus-ring" style="pointer-events:none">' +
+          '<rect x="' + fmt(bb[0] - 2.5) + '" y="' + fmt(bb[1] - 2.5) + '" width="' + fmt(bb[2] + 5) +
+          '" height="' + fmt(bb[3] + 5) + '" rx="3" fill="none" stroke="#1b6fd0" stroke-width="2.2"/>' +
+          '<rect x="' + fmt(bb[0] - 2.5) + '" y="' + fmt(bb[1] - 2.5) + '" width="' + fmt(bb[2] + 5) +
+          '" height="' + fmt(bb[3] + 5) + '" rx="3" fill="none" stroke="#1b6fd0" stroke-width="1" opacity="0.5">' +
+          '<animate attributeName="opacity" values="0.5;0.05;0.5" dur="1.6s" repeatCount="indefinite"/></rect></g>');
+      }
+      if (this.result && this.result.steps.length) {
+        this.result.steps.forEach(function (s) {
+          var mm = boxOf(s.item.no);
+          var bb2 = mm || [s.item.x, s.item.y, s.item.w, s.item.h];
+          out.push('<rect x="' + fmt(bb2[0] - 2) + '" y="' + fmt(bb2[1] - 2) + '" width="' + fmt(bb2[2] + 4) +
+            '" height="' + fmt(bb2[3] + 4) + '" rx="3" fill="none" stroke="#e8891f" stroke-width="1.8" style="pointer-events:none"/>');
         });
       }
     }

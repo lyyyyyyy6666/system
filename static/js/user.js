@@ -11,7 +11,7 @@ try {
   }
 } catch (e) { console.warn('货架地图初始化失败：', e); }
 
-// 在货架地图上定位「我的待取包裹」（路线规划暂未开放）
+// 在货架地图上规划「我的待取包裹」最优取件路线
 const btnMapLocate = qs('btnMapLocate');
 if (btnMapLocate) btnMapLocate.onclick = function () {
   if (!pickupMap) return;
@@ -23,8 +23,9 @@ if (btnMapLocate) btnMapLocate.onclick = function () {
     return;
   }
   const nos = pend.map(function (p) { return String(p.shelf_no); });
-  nos.forEach(function (n) { pickupMap.focus(n); });
-  showMsg('mineMsg', '已在地图上定位你待取的 ' + nos.length + ' 个货架：' + nos.join('、'), 'ok');
+  const res = pickupMap.plan(nos);
+  if (!res) { showMsg('mineMsg', '路线规划失败，请稍后重试', 'err'); return; }
+  showMsg('mineMsg', '已为你规划 ' + res.steps.length + ' 件包裹的最优取件路线，按图上序号依次取件即可', 'ok');
   const card = qs('shelfMap');
   if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
 };
@@ -116,7 +117,7 @@ function renderMine(account, parcels) {
       '<td><span class="tag ' + p.status + '">' + (STATUS_TEXT[p.status] || p.status) + '</span></td>' +
       '<td>' + maskName(p.recipient_name) + '</td>' +
       '<td class="small muted">' + p.recipient_phone + '</td>' +
-      '<td>' + (p.shelf_no ? '<a href="map.html?shelf=' + p.shelf_no + '">' + p.shelf_no + '</a>' : '—') + '</td>' +
+      '<td>' + (p.shelf_no ? '<a href="/map?shelf=' + p.shelf_no + '">' + p.shelf_no + '</a>' : '—') + '</td>' +
       '<td><strong>' + p.pickup_code + '</strong></td>' +
       '<td class="small muted">' + (p.registered_at ? new Date(p.registered_at).toLocaleString() : '') + '</td>' +
       '</tr>';
@@ -133,7 +134,7 @@ function renderMine(account, parcels) {
     pickupMap.markParcels(pending.map(function (p) {
       return { shelf_no: String(p.shelf_no), pickup_code: p.pickup_code };
     }));
-    // 只有 1 件时自动定位；多件则等用户点按钮批量标出，避免每次查询都跳动
+    // 只有 1 件时自动定位；多件则等用户点按钮规划最优路线，避免每次查询都跳动
     if (pending.length === 1) pickupMap.focus(String(pending[0].shelf_no));
   }
 }
