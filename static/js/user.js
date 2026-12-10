@@ -1,6 +1,34 @@
 // 用户端逻辑（纯前端 + 云数据库）
 let lastPhone = '', lastIdentity = '';
 let tokenTimer = null;
+let pickupMap = null;        // 货架地图实例
+let myParcels = [];          // 当前用户名下的包裹（供地图规划用）
+
+// ---- 地图初始化 ----
+try {
+  if (typeof ShelfMap !== 'undefined' && qs('shelfMap')) {
+    pickupMap = ShelfMap.mount('#shelfMap');
+  }
+} catch (e) { console.warn('货架地图初始化失败：', e); }
+
+// 在货架地图上规划「我的待取包裹」最优取件路线
+const btnMapLocate = qs('btnMapLocate');
+if (btnMapLocate) btnMapLocate.onclick = function () {
+  if (!pickupMap) return;
+  const pend = (myParcels || []).filter(function (p) {
+    return p.status === 'pending' && p.shelf_no && ShelfMap.has(String(p.shelf_no));
+  });
+  if (pend.length === 0) {
+    showMsg('mineMsg', '暂无待取包裹，请先查询「我的包裹」', 'err');
+    return;
+  }
+  const nos = pend.map(function (p) { return String(p.shelf_no); });
+  const res = pickupMap.plan(nos);
+  if (!res) { showMsg('mineMsg', '路线规划失败，请稍后重试', 'err'); return; }
+  showMsg('mineMsg', '已为你规划 ' + res.steps.length + ' 件包裹的最优取件路线，按图上序号依次取件即可', 'ok');
+  const card = qs('shelfMap');
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
 
 // ---- ① 绑定手机号（多号）----
 qs('btnBind').onclick = async function () {
@@ -71,12 +99,16 @@ async function loadMine() {
 function renderMine(account, parcels) {
   const list = qs('mineList');
   const phones = (account.phones || []).join('、');
+  myParcels = parcels || [];
   let html = '<p class="muted small">账号「' + account.name + '」 · 绑定手机号：' + phones +
     ' · 身份码 ' + account.identity_code + '</p>';
   if (parcels.length === 0) {
     html += '<p class="msg info mt">暂无包裹，可点击右上角「同步我的快递」拉取。</p>';
-    list.innerHTML = html; return;
+    list.innerHTML = html;
+    if (pickupMap) pickupMap.markParcels([]);
+    return;
   }
+  const pending = parcels.filter(function (p) { return p.status === 'pending' && p.shelf_no; });
   html += '<div style="overflow-x:auto;" class="mt"><table><thead><tr>' +
     '<th>状态</th><th>收件人</th><th>手机号</th><th>货架</th><th>取件码</th><th>入库时间</th>' +
     '</tr></thead><tbody>';
@@ -85,13 +117,26 @@ function renderMine(account, parcels) {
       '<td><span class="tag ' + p.status + '">' + (STATUS_TEXT[p.status] || p.status) + '</span></td>' +
       '<td>' + maskName(p.recipient_name) + '</td>' +
       '<td class="small muted">' + p.recipient_phone + '</td>' +
-      '<td>' + (p.shelf_no || '—') + '</td>' +
+      '<td>' + (p.shelf_no ? '<a href="/map?shelf=' + p.shelf_no + '">' + p.shelf_no + '</a>' : '—') + '</td>' +
       '<td><strong>' + p.pickup_code + '</strong></td>' +
       '<td class="small muted">' + (p.registered_at ? new Date(p.registered_at).toLocaleString() : '') + '</td>' +
       '</tr>';
   });
   html += '</tbody></table></div>';
+
+  if (pending.length > 1) {
+    html += '<p class="msg info mt">你有 <b>' + pending.length + '</b> 件待取，点下方「在地图上找我的包裹」可把这些货架一次性标在地图上。</p>';
+  }
   list.innerHTML = html;
+
+  // 同步到地图
+  if (pickupMap) {
+    pickupMap.markParcels(pending.map(function (p) {
+      return { shelf_no: String(p.shelf_no), pickup_code: p.pickup_code };
+    }));
+    // 只有 1 件时自动定位；多件则等用户点按钮规划最优路线，避免每次查询都跳动
+    if (pending.length === 1) pickupMap.focus(String(pending[0].shelf_no));
+  }
 }
 
 qs('btnMine').onclick = loadMine;
@@ -180,6 +225,11 @@ qs('btnQuery').onclick = async function () {
     qs('rPicked').textContent = p.picked_at ? new Date(p.picked_at).toLocaleString() : '—';
     qs('result').classList.remove('hidden');
     renderQR('qrcode', p.qr_token);
+    // 地图定位到该包裹所在货架
+    if (pickupMap && p.shelf_no && ShelfMap.has(String(p.shelf_no))) {
+      pickupMap.markParcels([{ shelf_no: String(p.shelf_no), pickup_code: p.pickup_code }]);
+      pickupMap.focus(String(p.shelf_no));
+    }
   } catch (e) { showMsg('msg', '网络错误，请稍后再试', 'err'); }
 };
 

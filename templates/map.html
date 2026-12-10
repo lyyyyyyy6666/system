@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>货架地图 · 驿站取件系统</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">驿</span> 驿站取件系统 · 货架地图</div>
+    <nav class="nav">
+      <a href="/user">用户端</a>
+      <a href="/map" class="active">货架地图</a>
+      <a href="/staff">店员端</a>
+      <a href="/admin">管理端</a>
+      <a href="/display">大屏</a>
+    </nav>
+  </header>
+
+  <div class="container" style="max-width: 1240px;">
+    <div class="card">
+      <div class="flex-between">
+        <h2 style="margin:0;">📍 驿站货架地图</h2>
+        <span class="muted small">占用数据 60 秒自动刷新</span>
+      </div>
+      <p class="muted small mt" style="margin-top:8px;">
+        底图为驿站真实平面图，货架编号 1~281 与图上红框一一对应。输入单个货架号可定位；输入多个货架号（用逗号隔开）可自动规划最优取件路线，在图上画出带序号的路径并给出文字步骤。红色区域为可通行过道，路线不会穿过货架。
+      </p>
+      <div id="shelfMap" class="mt"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+  <script src="/static/js/cloud.js"></script>
+  <script src="/static/js/shelfmap-layout.js"></script>
+  <script src="/static/js/shelfmap.js"></script>
+  <script>
+    var api = ShelfMap.mount('#shelfMap', { refreshMs: 60000 });
+
+    // 深链：/map?shelf=245（单件定位）或 /map?plan=245,110,301（多件规划）
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var p = q.get('plan');
+      if (p) {
+        var nos = p.split(/[,，、\s]+/).map(function (s) { return s.trim(); })
+          .filter(function (s) { return s && ShelfMap.has(s); });
+        if (nos.length) { api.plan(nos); return; }
+      }
+      var s = q.get('shelf');
+      if (s && ShelfMap.has(s)) api.focus(s);
+    })();
+  </script>
+</body>
+</html>
