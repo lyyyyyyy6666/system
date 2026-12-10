@@ -30,7 +30,7 @@
   var CELLS = [];      // { no, x, y, w, h, desc }
   var BY_NO = {};
 
-  function addCell(no, x, y, w, h, desc) {
+  function addCell(no, x, y, w, h, desc, ang) {
     if (no == null || no === '') return;
     if (!isFinite(x) || !isFinite(y)) {          // 布局数据错了就别塞进来，免得整图崩掉
       console.warn('[ShelfMap] 货架 ' + no + ' 坐标无效，已跳过', x, y);
@@ -38,21 +38,21 @@
     }
     var key = String(no);
     if (BY_NO[key]) return;              // 同号只取第一处，避免重叠
-    var c = { no: key, x: x, y: y, w: w, h: h, desc: desc };
+    var c = { no: key, x: x, y: y, w: w, h: h, desc: desc, ang: ang || 0 };
     CELLS.push(c);
     BY_NO[key] = c;
   }
 
   /* --- 顶部落位：每列一个"标签"，标签内左右两格各放一个号 --- */
-  var TOP_HALF = L.TOP_CW / 2;
+  var TOP_HALF = L.TOP_CW;
 
   function pushTopPair(ci, rowIndex, pair) {
     if (!pair) return;
     var y = L.TOP_ROWS_Y[rowIndex];
-    var x0 = L.TOP_COLS[ci] - TOP_HALF;
-    var desc = '顶部第 ' + (rowIndex + 1) + ' 排 · ' + L.TOP_HEAD[ci] + ' 列';
-    if (pair[0] != null) addCell(pair[0], x0, y, TOP_HALF - 1, L.TOP_ROW_H, desc + ' 左');
-    if (pair[1] != null) addCell(pair[1], x0 + TOP_HALF, y, TOP_HALF - 1, L.TOP_ROW_H, desc + ' 右');
+    var x0 = L.TOP_LX[ci], x1 = L.TOP_RX[ci];
+    var desc = '顶部第 ' + (rowIndex + 1) + ' 排 · 第 ' + (ci + 1) + ' 列';
+    if (pair[0] != null) addCell(pair[0], x0, y, L.TOP_CW, L.TOP_ROW_H, desc + ' 左');
+    if (pair[1] != null) addCell(pair[1], x1, y, L.TOP_CW, L.TOP_ROW_H, desc + ' 右');
   }
 
   L.TOP_R12.forEach(function (m, ci) {
@@ -60,58 +60,89 @@
     pushTopPair(ci, 1, [m[2], m[3]]);
   });
 
-  // 第 3、4 排：按列号定位的零散双号
-  L.TOP_R34.forEach(function (o) {
+  // 第 3 排：偏里的零散双号（y 用 TOP_ROWS_Y[2]）
+  (L.TOP_R34 || []).forEach(function (o) {
     pushTopPair(o.col, 2, o.r3);
-    pushTopPair(o.col, 3, o.r4);
+  });
+  // 第 4 / 5 排（更靠里的一两对）
+  (L.TOP_R4 || []).forEach(function (o) {
+    var x0 = L.TOP_LX[o.col], x1 = L.TOP_RX[o.col], y = L.TOP_Y4;
+    var d = '顶部第 4 排 · 第 ' + (o.col + 1) + ' 列';
+    if (o.r4[0] != null) addCell(o.r4[0], x0, y, L.TOP_CW, L.TOP_ROW_H, d + ' 左');
+    if (o.r4[1] != null) addCell(o.r4[1], x1, y, L.TOP_CW, L.TOP_ROW_H, d + ' 右');
+  });
+  (L.TOP_R5 || []).forEach(function (o) {
+    var x0 = L.TOP_LX[o.col], x1 = L.TOP_RX[o.col], y = L.TOP_Y5;
+    var d = '顶部第 5 排 · 第 ' + (o.col + 1) + ' 列';
+    if (o.r5[0] != null) addCell(o.r5[0], x0, y, L.TOP_CW, L.TOP_ROW_H, d + ' 左');
+    if (o.r5[1] != null) addCell(o.r5[1], x1, y, L.TOP_CW, L.TOP_ROW_H, d + ' 右');
+  });
+  (L.TOP_R3_EXTRA || []).forEach(function (o) {
+    var x0 = L.TOP_LX[o.col], x1 = L.TOP_RX[o.col];
+    var d = '顶部第 3 排延伸 · 第 ' + (o.col + 1) + ' 列';
+    if (o.r[0] != null) addCell(o.r[0], x0, o.y, L.TOP_CW, L.TOP_ROW_H, d + ' 左');
+    if (o.r[1] != null) addCell(o.r[1], x1, o.y, L.TOP_CW, L.TOP_ROW_H, d + ' 右');
   });
 
-  /* --- 右上一列 164~160 --- */
+  /* --- 右上 164~160 竖列 + 165 单格 --- */
   L.TOPRIGHT_NOS.forEach(function (no, i) {
     addCell(no, L.TOPRIGHT_X, L.TOPRIGHT_Y0 + i * L.TOPRIGHT_DY, L.TOPRIGHT_W, L.TOPRIGHT_H,
       '右上竖列 · 第 ' + (i + 1) + ' 格');
   });
+  if (L.TOP_ONE) addCell(L.TOP_ONE.no, L.TOP_ONE.x, L.TOP_ONE.y, L.TOP_ONE.w, L.TOP_ONE.h, '大件区左侧单格');
 
-  /* --- 东侧中部：单号列 / 双号列混排 --- */
-  L.EAST_COLS.forEach(function (col, gi) {
-    if (col.single) {
-      col.single.forEach(function (no, i) {
-        addCell(no, col.x, (col.y0 || L.EAST_Y0) + i * L.EAST_DY, L.EAST_CW, L.EAST_CH,
-          '东侧中部第 ' + (gi + 1) + ' 列 · 上起第 ' + (i + 1) + ' 格');
-      });
-      return;
-    }
-    col.rows.forEach(function (r, i) {
-      var y = (col.y0 != null ? col.y0 : L.EAST_Y0) + i * L.EAST_DY;
-      var desc = '东侧中部第 ' + (gi + 1) + ' 列 · 上起第 ' + (i + 1) + ' 格';
-      if (r[0] != null) addCell(r[0], col.x, y, L.EAST_CW, L.EAST_CH, desc + ' 左');
-      if (r[1] != null) addCell(r[1], col.x + L.EAST_CW + 1, y, L.EAST_CW, L.EAST_CH, desc + ' 右');
+  /* --- 中部网格：左侧单列 + 右侧双号列 --- */
+  (L.MID_LEFTS || []).forEach(function (col) {
+    col.nos.forEach(function (no, i) {
+      var y = col.ys ? col.ys[i] : L.MID_Y0 + i * L.MID_DY;
+      addCell(no, col.x, y, col.w || L.CELL_W, col.h || L.CELL_H,
+        '中部通道左列 · 上起第 ' + (i + 1) + ' 格');
     });
   });
-
-  (L.EAST_ODD || []).forEach(function (o) {
-    addCell(o.no, o.x, o.y, o.w, o.h, "东侧零散单格");
-  });
-
-  /* 104/95 单格 */
-  var esm = L.EAST_SINGLE_MID;
-  if (esm) {
-    (Array.isArray(esm) ? esm : [esm]).forEach(function (m) {
-      addCell(m.no, m.x, m.y, m.w, m.h, '东侧中部单格');
-      if (m.no2 != null) addCell(m.no2, m.x + m.w + 1, m.y, m.w, m.h, '东侧中部单格');
+  if (L.MID_LONE) {
+    L.MID_LONE.nos.forEach(function (no, i) {
+      addCell(no, L.MID_LONE.x, L.MID_LONE.y0 + i * L.MID_LONE.dy, L.MID_LONE.w || L.CELL_W, L.MID_LONE.h || L.CELL_H,
+        '中部通道左列 · 上起第 ' + (i + 1) + ' 格');
     });
   }
-
-  /* --- 东侧下部：单/双号混排 --- */
-  (L.EAST_LOW || []).forEach(function (blk, gi) {
-    blk.rows.forEach(function (r, i) {
-      if (!r) return;
-      var y = L.EAST_LOW_Y0 + i * L.EAST_LOW_DY;
-      var desc = '东侧下方第 ' + (gi + 1) + ' 列 · 上起第 ' + (i + 1) + ' 格';
-      if (r[0] != null) addCell(r[0], blk.x, y, L.EAST_CW, L.EAST_CH, desc + ' 左');
-      if (r[1] != null) addCell(r[1], blk.x + L.EAST_CW + 1, y, L.EAST_CW, L.EAST_CH, desc + ' 右');
+  (L.MID_PAIRS || []).forEach(function (col, gi) {
+    col.pairs.forEach(function (r, i) {
+      var y = (L.MID_YS && L.MID_YS[i] != null) ? L.MID_YS[i] : L.MID_Y0 + i * L.MID_DY;
+      var cw = col.pairW || L.CELL_W;
+      var lx = (col.lx && col.lx[0] != null) ? col.lx[0] : col.x;
+      var rx = (col.lx && col.lx[1] != null) ? col.lx[1] : col.x + cw;
+      var d = '中部第 ' + (gi + 1) + ' 列 · 上起第 ' + (i + 1) + ' 格';
+      if (r[0] != null) addCell(r[0], lx, y, cw, L.CELL_H, d + ' 左');
+      if (r[1] != null) addCell(r[1], rx, y, cw, L.CELL_H, d + ' 右');
     });
   });
+  (L.MID_LAST || []).forEach(function (m) {
+    addCell(m.no, m.x, m.y, L.CELL_W, 26.0, '中部最下一排单格');
+  });
+
+  (L.PILLAR_MARK || []).forEach(function (m) {
+    addCell(m.no, m.x, m.y, m.w, m.h, '中部加粗红框单格');
+  });
+
+  /* --- 中部下段 --- */
+  (L.LOW_COLS || []).forEach(function (blk, gi) {
+    var y0 = blk.y0 != null ? blk.y0 : L.LOW_Y0;
+    var dy = blk.dy || L.LOW_DY;
+    blk.rows.forEach(function (r, i) {
+      if (!r) return;
+      var y = (blk.ys && blk.ys[i] != null) ? blk.ys[i] : y0 + i * dy;
+      var cw = blk.pairW || L.CELL_W;
+      var d = '中部下方第 ' + (gi + 1) + ' 列 · 上起第 ' + (i + 1) + ' 格';
+      if (r[0] != null) addCell(r[0], blk.x, y, cw, L.CELL_H, d + ' 左');
+      if (r[1] != null) addCell(r[1], blk.x + cw, y, cw, L.CELL_H, d + ' 右');
+    });
+    (blk.then || []).forEach(function (t, i) {
+      var d2 = '中部下方第 ' + (gi + 1) + ' 列 · 下起第 ' + (i + 1) + ' 格';
+      if (t.pair[0] != null) addCell(t.pair[0], blk.x, t.y, L.CELL_W, L.CELL_H, d2 + ' 左');
+      if (t.pair[1] != null) addCell(t.pair[1], blk.x + L.CELL_W, t.y, L.CELL_W, L.CELL_H, d2 + ' 右');
+    });
+  });
+  if (L.D37) addCell(L.D37.no, L.D37.x, L.D37.y, L.D37.w, L.D37.h, '斜排道路内侧单格');
 
   /* --- 左贴边竖排 262~265 --- */
   L.LEFT_COL_NOS.forEach(function (no, i) {
@@ -119,22 +150,28 @@
       '西侧贴边竖排 · 第 ' + (i + 1) + ' 格');
   });
 
-  /* --- 顶部列号牌 266~281（本身即货架号，位于每列最上方） --- */
+  /* --- 顶部大框 266~281（本身即货架号） --- */
   L.TOP_HEAD.forEach(function (no, i) {
-    addCell(no, L.TOP_COLS[i] - TOP_HALF, L.TOP_HEAD_Y, L.TOP_CW - 2, 16, '顶部列号 · 第 ' + (i + 1) + ' 列');
+    addCell(no, (L.TOP_HEAD_X ? L.TOP_HEAD_X[i] : L.TOP_COLS[i]), L.TOP_HEAD_Y, L.TOP_HEAD_W, L.TOP_HEAD_H,
+      '顶部列号 · 第 ' + (i + 1) + ' 列');
   });
 
   /* --- 东墙内侧竖排 --- */
   L.PILLAR_A_NOS.forEach(function (no, i) {
-    addCell(no, L.PILLAR_X, L.PILLAR_Y0 + i * L.PILLAR_DY, L.PILLAR_W, L.PILLAR_H, '东墙内侧上排');
+    addCell(no, L.PILLAR_A_X, L.PILLAR_A_Y0 + i * L.PILLAR_A_DY, L.PILLAR_A_W, L.PILLAR_A_H, '东墙内侧上排');
   });
   L.PILLAR_B_NOS.forEach(function (no, i) {
-    addCell(no, L.PILLAR_B_X, L.PILLAR_B_Y0 + i * L.PILLAR_B_DY, L.PILLAR_W, 22, "东墙内侧下排");
+    var y = L.PILLAR_B_Y ? L.PILLAR_B_Y[i] : L.PILLAR_B_Y0 + i * L.PILLAR_B_DY;
+    addCell(no, L.PILLAR_B_X, y, L.PILLAR_B_W || L.PILLAR_W, L.PILLAR_B_H || 22,
+      "东墙内侧下排");
   });
   (L.STAIR_NOS || []).forEach(function (no, i) {
     addCell(no, L.STAIR_X, L.STAIR_Y0 + i * L.STAIR_DY, L.STAIR_W, L.STAIR_H, "柜台区右侧竖排");
   });
-  L.MISC.forEach(function (m) { addCell(m.no, m.x, m.y, m.w, m.h, m.desc); });
+  L.MISC.forEach(function (m) {
+    if (m.no === '500') return;           // 500 大件区不在 grid 里占格，只做背景标注
+    addCell(m.no, m.x, m.y, m.w, m.h, m.desc);
+  });
   (L.BOTTOM_EXTRA || []).forEach(function (no, i) {
     addCell(no, L.BOTTOM_X0 + i * L.BOTTOM_DX, L.BOTTOM_Y + 22, L.BOTTOM_W, L.BOTTOM_H, "西侧横排 · 下排");
   });
@@ -143,10 +180,13 @@
     addCell(no, L.BOTTOM_X0 + i * L.BOTTOM_DX, L.BOTTOM_Y, L.BOTTOM_W, L.BOTTOM_H, '西侧横排');
   });
   L.DIAG_NOS.forEach(function (no, i) {
-    addCell(no, L.DIAG_X0 + i * L.DIAG_DX, L.DIAG_Y0 + i * L.DIAG_DY, L.DIAG_W, L.DIAG_H, '斜墙内侧斜排');
+    addCell(no, L.DIAG_START.x + i * L.DIAG_DX, L.DIAG_START.y + i * L.DIAG_DY,
+      L.DIAG_W, L.DIAG_H, '斜墙内侧斜排', L.DIAG_ANG);
   });
   L.DIAG2_NOS.forEach(function (no, i) {
-    addCell(no, L.DIAG2_X0 + i * L.DIAG2_DX, L.DIAG2_Y0 + i * L.DIAG2_DY, L.DIAG2_W, L.DIAG2_H, '底斜墙斜排');
+    var cx = L.DIAG2_START.x + i * L.DIAG2_DX, cy = L.DIAG2_START.y + i * L.DIAG2_DY;
+    addCell(no, cx - L.DIAG2_W / 2, cy - L.DIAG2_H / 2,
+      L.DIAG2_W, L.DIAG2_H, '底斜墙斜排', L.DIAG2_ANG);
   });
 
   /* ============================ 2. 寻路网格 ============================ */
@@ -578,11 +618,32 @@
     });
   };
 
-  /* ---------- 绘制主图 ---------- */
+  /* ---------- 绘制主图 ----------
+   * 底图模式（默认）：直接用官方平面图 static/img/station-map.webp 做背景，
+   *   在其上叠加「占用热力 / 定位高亮 / 路线」等交互图层，地图结构与图完全一致、一像素不改。
+   * 矢量模式：LAYOUT.BASE_IMAGE 为空时的回退画法（纯 SVG 重建）。
+   */
+  var BASE_IMAGE = L.BASE_IMAGE || '';
+  var BASE_ASPECT = L.BASE_ASPECT || 1.28;
+
+  /* 底图铺满 viewBox（底图宽高比 1256:1610 与 680:850 略有出入，直接拉伸对齐） */
+
+  function fmt(n) { return Number(n).toFixed(1); }
+
+  /* 底图模式下画一个货架：只做描边 + 角标，不遮住底图上的红框和编号 */
+  function cellOverlay(c, opt) {
+    var x = fmt(c.x), y = fmt(c.y), w = fmt(c.w), h = fmt(c.h);
+    var s = '';
+    if (opt.fill) s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="2" fill="' + opt.fill + '" fill-opacity="' + opt.op + '" stroke="none"/>';
+    if (opt.stroke) s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="2" fill="none" stroke="' + opt.stroke + '" stroke-width="' + opt.sw + '"/>';
+    return s;
+  }
+
   ShelfMap.prototype.render = function () {
     var self = this;
     var out = [];
-    var g = buildGrid();
+    var TONE_FILL = ['', 'rgba(47,128,237,.16)', 'rgba(47,128,237,.30)', 'rgba(242,153,74,.34)', 'rgba(235,87,87,.38)'];
+    var TONE_STROKE = ['', '#a9cef2', '#7fb2ea', '#efb067', '#eb5757'];
 
     out.push('<svg class="sm-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="驿站货架平面图">');
     out.push('<defs>' +
@@ -590,97 +651,96 @@
         '<path d="M0,0 L10,5 L0,10 z" fill="#f2994a"/></marker>' +
       '<marker id="smArrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">' +
         '<path d="M0,0 L10,5 L0,10 z" fill="#2f80ed"/></marker>' +
-      '<linearGradient id="smFloor" x1="0" y1="0" x2="0" y2="1">' +
-        '<stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#f7fbff"/></linearGradient>' +
       '</defs>');
 
-    // 场地
-    out.push('<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#eef3f9"/>');
-    out.push('<polygon points="' + pl(L.OUTER) + '" fill="url(#smFloor)"/>');
+    if (BASE_IMAGE) {
+      /* ===== 底图模式：原图铺满，交互图层叠在上面 ===== */
+      out.push('<image href="' + BASE_IMAGE + '" x="0" y="0" width="' + W + '" height="' + H +
+        '" preserveAspectRatio="none" style="pointer-events:none"/>');
+    } else {
+      /* ===== 矢量回退 ===== */
+      out.push('<defs><linearGradient id="smFloor" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#f7fbff"/></linearGradient></defs>');
+      out.push('<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#eef3f9"/>');
+      out.push('<polygon points="' + pl(L.OUTER) + '" fill="url(#smFloor)"/>');
+      out.push('<polygon points="' + pl(L.OUTER) + '" fill="none" stroke="#dbe6f2" stroke-width="1"/>');
+      L.FLOORS.forEach(function (poly) {
+        out.push('<polygon points="' + pl(poly) + '" fill="#94a1b5" stroke="#78869c" stroke-width="1.5"/>');
+      });
+      out.push('<polygon points="' + pl(L.OUTER) + '" fill="none" stroke="#7d8ba1" stroke-width="13" stroke-linejoin="round"/>');
+      out.push('<polygon points="' + pl(L.OUTER) + '" fill="none" stroke="#6d7b90" stroke-width="2" stroke-linejoin="round" opacity="0.35"/>');
+      L.TOP_HEAD.forEach(function (no, i) {
+        var x = L.TOP_COLS[i];
+        out.push('<rect x="' + (x - 14) + '" y="42" width="28" height="17" rx="2" fill="#f4f7fb" stroke="#e0e8f2"/>' +
+          '<text x="' + x + '" y="54" text-anchor="middle" font-size="9.5" fill="#6b7a90" pointer-events="none">' + no + '</text>');
+      });
+      out.push('<rect x="632" y="196" width="38" height="104" rx="3" fill="#eaf3ff" stroke="#c2d8f2"/>' +
+        '<text x="651" y="190" text-anchor="middle" font-size="9" fill="#8b98ad" pointer-events="none">500 大件</text>');
+      out.push('<rect x="' + L.DESK.x + '" y="' + L.DESK.y + '" width="' + L.DESK.w + '" height="' + L.DESK.h +
+        '" rx="3" fill="#c3c9d4" stroke="#98a1b0"/>' +
+        '<text x="' + (L.DESK.x + L.DESK.w / 2) + '" y="' + (L.DESK.y - 5) + '" text-anchor="middle" font-size="9" fill="#8b98ad" pointer-events="none">验件台</text>');
+      out.push('<g><rect x="' + (L.MACHINE.x - 22) + '" y="' + (L.MACHINE.y - 22) + '" width="44" height="44" fill="#9aa6b8"/>' +
+        '<rect x="' + (L.MACHINE.x - 13) + '" y="' + (L.MACHINE.y - 13) + '" width="26" height="26" fill="#f2d94e" stroke="#c9a800" stroke-width="1.5"/>' +
+        '<rect x="' + (L.MACHINE.x - 6) + '" y="' + (L.MACHINE.y - 6) + '" width="12" height="12" fill="none" stroke="#8a7400" stroke-width="1.5"/>' +
+        '<text x="' + (L.MACHINE.x + 28) + '" y="' + (L.MACHINE.y + 3) + '" font-size="8.5" fill="#8b98ad" pointer-events="none">刻蚀机</text></g>');
+      out.push('<g transform="rotate(-45 ' + (L.PRINTER.x + 18) + ' ' + (L.PRINTER.y + 9) + ')">' +
+        '<rect x="' + L.PRINTER.x + '" y="' + L.PRINTER.y + '" width="' + L.PRINTER.w + '" height="' + L.PRINTER.h + '" fill="#c3c9d4" stroke="#98a1b0"/>' +
+        '<text x="' + (L.PRINTER.x + 18) + '" y="' + (L.PRINTER.y + 13) + '" text-anchor="middle" font-size="7.5" fill="#5b6879" pointer-events="none">打印</text></g>');
+      L.GATES.forEach(function (gate) {
+        out.push('<g transform="rotate(' + gate.ang + ' ' + gate.x + ' ' + gate.y + ')">' +
+          '<rect x="' + (gate.x - 11) + '" y="' + (gate.y - 11) + '" width="22" height="22" rx="2" fill="#fff" stroke="#cfdae8"/>' +
+          '<path d="M' + (gate.x - 6) + ',' + (gate.y - 6) + ' L' + gate.x + ',' + (gate.y + 6) + ' L' + (gate.x + 6) + ',' + (gate.y - 6) + ' z" fill="#27ae60"/>' +
+          '</g>' +
+          '<text x="' + (gate.x + (gate.ang === 0 ? 18 : 0)) + '" y="' + (gate.y + (gate.ang === 0 ? 4 : 24)) + '" text-anchor="middle" font-size="9" fill="#27ae60" pointer-events="none">' + gate.name + ' 门</text>');
+      });
+      out.push('<text x="' + (W - 10) + '" y="' + (H - 12) + '" text-anchor="end" font-size="10" fill="#b3c0d2" pointer-events="none">↑ 北</text>');
+      /* 左侧贴边 262~265 在底图上已有，这里补画 */
+      ['265', '264', '263', '262'].forEach(function (no) {
+        var c = BY_NO[no];
+        if (!c) return;
+        var p = PALETTE[tone(self.used[no] || 0, 50)];
+        out.push('<g class="sm-cell" data-shelf="' + no + '" tabindex="0" role="button">' +
+          '<rect x="' + c.x + '" y="' + c.y + '" width="' + c.w + '" height="' + c.h + '" rx="2" fill="' + p.fill + '" stroke="' + p.stroke + '"/>' +
+          '<text x="' + (c.x + c.w / 2) + '" y="' + (c.y + c.h / 2 + 3) + '" text-anchor="middle" font-size="7" fill="' + p.text + '" pointer-events="none">' + no + '</text></g>');
+      });
+    }
 
-    // 可通行区（图上标红的中间三角 + 右侧竖向通道）—— 轻描一遍，让"哪能走"一目了然
-    out.push('<polygon points="' + pl(L.OUTER) + '" fill="none" stroke="#dbe6f2" stroke-width="1"/>');
-
-    // 内部楼板
-    L.FLOORS.forEach(function (poly) {
-      out.push('<polygon points="' + pl(poly) + '" fill="#94a1b5" stroke="#78869c" stroke-width="1.5"/>');
-    });
-
-    // 外墙
-    out.push('<polygon points="' + pl(L.OUTER) + '" fill="none" stroke="#7d8ba1" stroke-width="13" stroke-linejoin="round"/>');
-    out.push('<polygon points="' + pl(L.OUTER) + '" fill="none" stroke="#6d7b90" stroke-width="2" stroke-linejoin="round" opacity="0.35"/>');
-
-    // 顶部列号牌 266~281
-    L.TOP_HEAD.forEach(function (no, i) {
-      var x = L.TOP_COLS[i];
-      out.push('<rect x="' + (x - 14) + '" y="42" width="28" height="17" rx="2" fill="#f4f7fb" stroke="#e0e8f2"/>' +
-        '<text x="' + x + '" y="54" text-anchor="middle" font-size="9.5" fill="#6b7a90" pointer-events="none">' + no + '</text>');
-    });
-
-    // 左侧 262~265 竖排（原图左上贴墙那一列）
-    ['265', '264', '263', '262'].forEach(function (no, i) {
-      var c = BY_NO[no];
-      if (!c) return;
-      var p = PALETTE[tone(self.used[no] || 0, 50)];
-      out.push('<g class="sm-cell" data-shelf="' + no + '" tabindex="0" role="button">' +
-        '<rect x="' + c.x + '" y="' + c.y + '" width="' + c.w + '" height="' + c.h + '" rx="2" fill="' + p.fill + '" stroke="' + p.stroke + '"/>' +
-        '<text x="' + (c.x + c.w / 2) + '" y="' + (c.y + c.h / 2 + 3) + '" text-anchor="middle" font-size="7" fill="' + p.text + '" pointer-events="none">' + no + '</text></g>');
-    });
-
-    // 大件区
-    out.push('<rect x="632" y="196" width="38" height="104" rx="3" fill="#eaf3ff" stroke="#c2d8f2"/>' +
-      '<text x="651" y="190" text-anchor="middle" font-size="9" fill="#8b98ad" pointer-events="none">500 大件</text>');
-
-    // 验件台（黄色）
-    out.push('<rect x="' + L.DESK.x + '" y="' + L.DESK.y + '" width="' + L.DESK.w + '" height="' + L.DESK.h +
-      '" rx="3" fill="#c3c9d4" stroke="#98a1b0"/>' +
-      '<text x="' + (L.DESK.x + L.DESK.w / 2) + '" y="' + (L.DESK.y - 5) + '" text-anchor="middle" font-size="9" fill="#8b98ad" pointer-events="none">验件台</text>');
-
-    // 刻蚀机
-    out.push('<g><rect x="' + (L.MACHINE.x - 22) + '" y="' + (L.MACHINE.y - 22) + '" width="44" height="44" fill="#9aa6b8"/>' +
-      '<rect x="' + (L.MACHINE.x - 13) + '" y="' + (L.MACHINE.y - 13) + '" width="26" height="26" fill="#f2d94e" stroke="#c9a800" stroke-width="1.5"/>' +
-      '<rect x="' + (L.MACHINE.x - 6) + '" y="' + (L.MACHINE.y - 6) + '" width="12" height="12" fill="none" stroke="#8a7400" stroke-width="1.5"/>' +
-      '<text x="' + (L.MACHINE.x + 28) + '" y="' + (L.MACHINE.y + 3) + '" font-size="8.5" fill="#8b98ad" pointer-events="none">刻蚀机</text></g>');
-
-    // 打印区
-    out.push('<g transform="rotate(-45 ' + (L.PRINTER.x + 18) + ' ' + (L.PRINTER.y + 9) + ')">' +
-      '<rect x="' + L.PRINTER.x + '" y="' + L.PRINTER.y + '" width="' + L.PRINTER.w + '" height="' + L.PRINTER.h + '" fill="#c3c9d4" stroke="#98a1b0"/>' +
-      '<text x="' + (L.PRINTER.x + 18) + '" y="' + (L.PRINTER.y + 13) + '" text-anchor="middle" font-size="7.5" fill="#5b6879" pointer-events="none">打印</text></g>');
-
-    // 三个门
-    L.GATES.forEach(function (gate) {
-      out.push('<g transform="rotate(' + gate.ang + ' ' + gate.x + ' ' + gate.y + ')">' +
-        '<rect x="' + (gate.x - 11) + '" y="' + (gate.y - 11) + '" width="22" height="22" rx="2" fill="#fff" stroke="#cfdae8"/>' +
-        '<path d="M' + (gate.x - 6) + ',' + (gate.y - 6) + ' L' + gate.x + ',' + (gate.y + 6) + ' L' + (gate.x + 6) + ',' + (gate.y - 6) + ' z" fill="#27ae60"/>' +
-        '</g>' +
-        '<text x="' + (gate.x + (gate.ang === 0 ? 18 : 0)) + '" y="' + (gate.y + (gate.ang === 0 ? 4 : 24)) + '" text-anchor="middle" font-size="9" fill="#27ae60" pointer-events="none">' + gate.name + ' 门</text>');
-    });
-
-    // 方位
-    out.push('<text x="' + (W - 10) + '" y="' + (H - 12) + '" text-anchor="end" font-size="10" fill="#b3c0d2" pointer-events="none">↑ 北</text>');
-
-    /* ---------- 货架格子 ---------- */
+    /* ---------- 货架格子（两种模式都画，底图模式下只叠淡淡的热力色） ---------- */
     var stepIdx = {};
     if (this.result && this.result.steps) {
       this.result.steps.forEach(function (s, i) { stepIdx[s.item.no] = i + 1; });
     }
 
     CELLS.forEach(function (c) {
-      var u = self.used[c.no];
-      var cur = u ? u : 0;
-      var p = PALETTE[tone(cur, 50)];
+      var cur = self.used[c.no] || 0;
+      var t = tone(cur, 50);
       var isActive = self.active === c.no;
       var planStep = stepIdx[c.no];
+      var fs = c.w >= 22 ? 7.4 : (c.w >= 13 ? 6.2 : 5.4);
+
+      if (BASE_IMAGE) {
+        /* 底图模式：底色区块轻描，编号沿用底图自带的，不重复写字 */
+        var ov = { fill: '', op: 0, stroke: '', sw: 0 };
+        if (planStep) { ov.fill = 'rgba(255,159,67,.42)'; ov.op = 1; ov.stroke = '#e8891f'; ov.sw = 1.4; }
+        else if (isActive) { ov.fill = 'rgba(47,128,237,.45)'; ov.op = 1; ov.stroke = '#1b6fd0'; ov.sw = 1.6; }
+        else if (t > 0) { ov.fill = TONE_FILL[t]; ov.op = 1; ov.stroke = TONE_STROKE[t]; ov.sw = 0.9; }
+        out.push('<g class="sm-cell' + (isActive ? ' is-active' : '') + (planStep ? ' is-plan' : '') +
+          '" data-shelf="' + esc(c.no) + '" tabindex="0" role="button" aria-label="货架 ' + esc(c.no) + '">' +
+          '<rect x="' + fmt(c.x) + '" y="' + fmt(c.y) + '" width="' + fmt(c.w) + '" height="' + fmt(c.h) +
+          '" fill="transparent" stroke="none"/>' + cellOverlay(c, ov) + '</g>');
+        return;
+      }
+
+      var p = PALETTE[t];
       var fill = isActive ? '#2f80ed' : (planStep ? '#ff9f43' : p.fill);
       var stroke = isActive ? '#1b6fd0' : (planStep ? '#e8891f' : p.stroke);
       var txt = (isActive || planStep) ? '#fff' : p.text;
-      var fs = c.w >= 22 ? 7.4 : (c.w >= 13 ? 6.2 : 5.4);
 
       out.push('<g class="sm-cell' + (isActive ? ' is-active' : '') + (planStep ? ' is-plan' : '') +
         '" data-shelf="' + esc(c.no) + '" tabindex="0" role="button" aria-label="货架 ' + esc(c.no) + '">' +
-        '<rect x="' + c.x.toFixed(1) + '" y="' + c.y.toFixed(1) + '" width="' + c.w.toFixed(1) + '" height="' + c.h.toFixed(1) +
+        '<rect x="' + fmt(c.x) + '" y="' + fmt(c.y) + '" width="' + fmt(c.w) + '" height="' + fmt(c.h) +
         '" rx="1.8" fill="' + fill + '" stroke="' + stroke + '" stroke-width="0.9"/>' +
-        '<text x="' + (c.x + c.w / 2).toFixed(1) + '" y="' + (c.y + c.h / 2 + fs * 0.36).toFixed(1) +
+        '<text x="' + fmt(c.x + c.w / 2) + '" y="' + fmt(c.y + c.h / 2 + fs * 0.36) +
         '" text-anchor="middle" font-size="' + fs + '" fill="' + txt + '" pointer-events="none">' + esc(c.no) + '</text>' +
         '</g>');
     });
@@ -690,16 +750,13 @@
       var r = this.result;
       out.push('<path d="' + roundPath(r.path, 12) + '" fill="none" stroke="#f2994a" stroke-width="3.2" ' +
         'stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 7" opacity="0.95" marker-end="url(#smArrow)"/>');
-      // 起点
       out.push('<circle cx="' + r.gate.x + '" cy="' + r.gate.y + '" r="5" fill="#27ae60" stroke="#fff" stroke-width="2"/>');
-
-      // 序号徽标（多件时）
       if (r.steps.length > 1) {
         r.steps.forEach(function (s, i) {
-          var p = s.at;
+          var pt = s.at;
           out.push('<g class="sm-step">' +
-            '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="10" fill="#f2994a" stroke="#fff" stroke-width="2.2"/>' +
-            '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + 3.6).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">' + (i + 1) + '</text></g>');
+            '<circle cx="' + fmt(pt[0]) + '" cy="' + fmt(pt[1]) + '" r="10" fill="#f2994a" stroke="#fff" stroke-width="2.2"/>' +
+            '<text x="' + fmt(pt[0]) + '" y="' + fmt(pt[1] + 3.6) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">' + (i + 1) + '</text></g>');
         });
       }
     }
@@ -763,7 +820,7 @@
         '<div><b>' + CELLS.length + '</b><span>货架位</span></div>' +
         '<div><b>' + usedN + '</b><span>有包裹</span></div>' +
         '<div><b>' + (CELLS.length - usedN) + '</b><span>空闲</span></div></div>';
-      html += '<p class="sm-tip">点货架看占用；输入货架号可定位。红色虚线可通行区（中间三角走廊、货架间过道、右侧竖向通道）已纳入寻路。</p>';
+      html += '<p class="sm-tip">点货架看占用；输入货架号可定位。红色虚线可通行区（中间三角走廊、货架间过道、右侧竖向通道）。</p>';
     }
 
     // 我的包裹

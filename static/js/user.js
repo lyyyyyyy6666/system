@@ -11,30 +11,22 @@ try {
   }
 } catch (e) { console.warn('货架地图初始化失败：', e); }
 
-// 用「我的待取包裹」规划最优路线
-qs('btnMapPlan').onclick = function () {
+// 在货架地图上定位「我的待取包裹」（路线规划暂未开放）
+const btnMapLocate = qs('btnMapLocate');
+if (btnMapLocate) btnMapLocate.onclick = function () {
   if (!pickupMap) return;
   const pend = (myParcels || []).filter(function (p) {
     return p.status === 'pending' && p.shelf_no && ShelfMap.has(String(p.shelf_no));
   });
   if (pend.length === 0) {
-    showMsg('mineMsg', '暂无可规划的待取包裹，请先查询「我的包裹」', 'err');
-    return;
-  }
-  if (pend.length === 1) {
-    pickupMap.focus(String(pend[0].shelf_no));
-    showMsg('mineMsg', '只有 1 件待取，已在地图上定位到 ' + pend[0].shelf_no + ' 号货架', 'ok');
+    showMsg('mineMsg', '暂无待取包裹，请先查询「我的包裹」', 'err');
     return;
   }
   const nos = pend.map(function (p) { return String(p.shelf_no); });
-  const res = pickupMap.plan(nos);
-  if (res) {
-    const meters = (res.length / 680 * 38).toFixed(0);
-    showMsg('mineMsg', '已规划 ' + res.steps.length + ' 件待取，建议走 ' + res.gate.name +
-      ' 门，总路程约 ' + meters + ' 米（路线见下方地图）', 'ok');
-    const card = qs('shelfMap');
-    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
+  nos.forEach(function (n) { pickupMap.focus(n); });
+  showMsg('mineMsg', '已在地图上定位你待取的 ' + nos.length + ' 个货架：' + nos.join('、'), 'ok');
+  const card = qs('shelfMap');
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
 };
 
 // ---- ① 绑定手机号（多号）----
@@ -132,7 +124,7 @@ function renderMine(account, parcels) {
   html += '</tbody></table></div>';
 
   if (pending.length > 1) {
-    html += '<p class="msg info mt">你有 <b>' + pending.length + '</b> 件待取，点「用我的待取包裹规划路线」可算出最省路的取件顺序。</p>';
+    html += '<p class="msg info mt">你有 <b>' + pending.length + '</b> 件待取，点下方「在地图上找我的包裹」可把这些货架一次性标在地图上。</p>';
   }
   list.innerHTML = html;
 
@@ -141,7 +133,7 @@ function renderMine(account, parcels) {
     pickupMap.markParcels(pending.map(function (p) {
       return { shelf_no: String(p.shelf_no), pickup_code: p.pickup_code };
     }));
-    // 只有 1 件时自动定位；多件则让用户点按钮规划，避免每次查询都重排
+    // 只有 1 件时自动定位；多件则等用户点按钮批量标出，避免每次查询都跳动
     if (pending.length === 1) pickupMap.focus(String(pending[0].shelf_no));
   }
 }
