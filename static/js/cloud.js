@@ -1,0 +1,115 @@
+// 云服务初始化 + 公共工具函数（所有页面共用）
+const cloud = WorkBuddyCloud.createWorkBuddyCloud({
+  endpoint: 'https://pickup-station-45947.app.workbuddy.host',
+  oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
+  publishableKey: 'wbpk_BtS209Z0yn4E8NoIJaKabp_BVcnI6rPz69K9xxr7idE9lH5vUa8o9PD',
+});
+
+const db = cloud.database;
+
+const STATUS_TEXT = { pending: '待取', picked: '已取', expired: '滞留', exception: '异常' };
+
+// 管理密码（课程演示用简化方案；生产应改用云服务 Auth）
+const ADMIN_PWD = 'admin123';
+const STAFF_PWD = 'staff123';
+
+function qs(id) { return document.getElementById(id); }
+
+function maskName(name) {
+  if (!name) return '';
+  return name.length <= 1 ? name : name[0] + '**';
+}
+
+function randHex(n) {
+  const chars = 'abcdef0123456789';
+  let s = '';
+  for (let i = 0; i < n; i++) s += chars[Math.floor(Math.random() * 16)];
+  return s;
+}
+
+// 生成 6 位取件码（跨表查重）
+async function genPickupCode() {
+  for (;;) {
+    const code = String(Math.floor(Math.random() * 1000000)).padStart(6, '0');
+    const { data } = await db.from('parcels').select('id').eq('pickup_code', code);
+    const { data: acc } = await db.from('accounts').select('id').eq('identity_code', code);
+    if ((!data || data.length === 0) && (!acc || acc.length === 0)) return code;
+  }
+}
+
+// 生成 6 位身份码（跨表查重）
+async function genIdentityCode() {
+  for (;;) {
+    const code = String(Math.floor(Math.random() * 1000000)).padStart(6, '0');
+    const { data } = await db.from('accounts').select('id').eq('identity_code', code);
+    const { data: p } = await db.from('parcels').select('id').eq('pickup_code', code);
+    if ((!data || data.length === 0) && (!p || p.length === 0)) return code;
+  }
+}
+
+// 货架分配：在 A01~C12 中选「待取包裹最少」的货架
+async function assignShelf() {
+  const { data } = await db.from('parcels').select('shelf_no').eq('status', 'pending');
+  const used = {};
+  (data || []).forEach(function (r) { if (r.shelf_no) used[r.shelf_no] = (used[r.shelf_no] || 0) + 1; });
+  let best = 'A01', bestCount = Infinity;
+  ['A', 'B', 'C'].forEach(function (z) {
+    for (let i = 1; i <= 12; i++) {
+      const shelf = z + String(i).padStart(2, '0');
+      const c = used[shelf] || 0;
+      if (c < bestCount) { bestCount = c; best = shelf; }
+    }
+  });
+  return best;
+}
+
+function showMsg(id, text, type) {
+  const el = qs(id);
+  if (!text) { el.innerHTML = ''; el.className = 'msg hidden'; return; }
+  el.className = 'msg ' + (type || 'info');
+  el.textContent = text;
+}
+
+function renderQR(elId, token, size) {
+  const el = qs(elId);
+  el.innerHTML = '';
+  if (typeof QRCode !== 'undefined') {
+    new QRCode(el, { text: token, width: size || 150, height: size || 150 });
+  } else {
+    el.innerHTML = '<span class="muted small">二维码组件未加载（网络受限），请使用取件码</span>';
+  }
+}
+
+// 模拟订单源：给某个手机号「同步」一批各平台快递
+const MOCK_PARCELS = {
+  '13800000002': [
+    { tracking_no: 'JD-2026120801', platform: '京东', recipient_name: '李娜' },
+    { tracking_no: 'PDD-2026120801', platform: '拼多多', recipient_name: '李娜' },
+    { tracking_no: 'DY-2026120801', platform: '抖音', recipient_name: '李娜' },
+  ],
+  '13800000003': [
+    { tracking_no: 'JD-2026120802', platform: '京东', recipient_name: '王强' },
+  ],
+};
+
+async function syncByPhone(phone, name) {
+  const items = MOCK_PARCELS[phone] || [];
+  let created = 0;
+  for (const it of items) {
+    const { data: exist } = await db.from('parcels').select('id').eq('tracking_no', it.tracking_no);
+    if (exist && exist.length > 0) continue;
+    const shelf = await assignShelf();
+    const code = await genPickupCode();
+    const { error } = await db.from('parcels').insert({
+      tracking_no: it.tracking_no,
+      recipient_name: it.recipient_name || name || phone,
+      recipient_phone: phone,
+      shelf_no: shelf,
+      pickup_code: code,
+      qr_token: 'PK-' + randHex(16),
+      status: 'pending',
+    });
+    if (!error) created++;
+  }
+  return created;
+}

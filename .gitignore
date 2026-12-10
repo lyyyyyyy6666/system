@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# 运行数据（不入库，协作者各自生成）
+pickup.db
+
+# macOS / IDE
+.DS_Store
+._*
+.vscode/
+.idea/

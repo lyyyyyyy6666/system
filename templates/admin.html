@@ -62,16 +62,6 @@
       </div>
     </div>
 
-    <div class="card mt">
-      <h2>通知记录（含微信订阅消息预留）</h2>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead><tr><th>渠道</th><th>标题</th><th>内容</th><th>状态</th><th>时间</th></tr></thead>
-          <tbody id="notifyTbody"></tbody>
-        </table>
-      </div>
-    </div>
-
     <!-- 订单自动导入 -->
     <div class="card mt">
       <div class="flex-between">
@@ -80,15 +70,11 @@
       </div>
       <p class="muted small">点击同步，模拟「网购新订单自动导入」并自动登记入库；真实淘宝对接待资质。</p>
       <div id="syncMsg"></div>
-      <div style="overflow-x:auto;" class="mt">
-        <table>
-          <thead><tr><th>平台</th><th>订单号</th><th>运单号</th><th>收件人</th><th>手机号</th><th>状态</th><th>同步时间</th></tr></thead>
-          <tbody id="orderTbody"></tbody>
-        </table>
-      </div>
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+  <script src="/static/js/cloud.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="/static/js/admin.js"></script>
 </body>

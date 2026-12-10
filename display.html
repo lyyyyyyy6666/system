@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>取件大屏 · 驿站取件系统</title>
+  <link rel="stylesheet" href="static/css/style.css">
+  <style>
+    body { background: #0e2a4a; }
+  </style>
+</head>
+<body class="screen">
+  <h1>取件叫号大屏</h1>
+  <div class="call-now" id="callNow">等待叫号</div>
+
+  <div class="container" style="max-width: 900px; padding-top: 10px;">
+    <h2 style="color:#a9c6e8; font-weight:500; margin-bottom:10px;">待取包裹（按入库先后）</h2>
+    <div class="grid grid-3" id="pendingGrid"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+  <script src="static/js/cloud.js"></script>
+  <script src="static/js/display.js"></script>
+</body>
+</html>

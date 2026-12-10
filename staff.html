@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>店员端 · 驿站取件系统</title>
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">驿</span> 驿站取件系统 · 店员端</div>
+    <nav class="nav">
+      <a href="user.html">用户端</a>
+      <a href="staff.html" class="active">店员端</a>
+      <a href="admin.html">管理端</a>
+      <a href="display.html">大屏</a>
+    </nav>
+  </header>
+
+  <!-- 登录 -->
+  <div class="container hidden" id="loginBox" style="max-width: 420px; padding-top: 60px;">
+    <div class="card">
+      <h2>店员登录</h2>
+      <div class="field">
+        <label>账号</label>
+        <input id="loginUser" placeholder="staff" value="staff">
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input id="loginPwd" type="password" placeholder="staff123" value="staff123">
+      </div>
+      <button class="btn block" id="btnLogin">登录</button>
+      <div id="loginMsg"></div>
+    </div>
+  </div>
+
+  <!-- 工作台 -->
+  <div class="container hidden" id="workBox">
+    <div class="flex-between" style="margin-bottom:16px;">
+      <h1 style="font-size:18px;">欢迎，<span id="staffName"></span></h1>
+      <button class="btn ghost sm" id="btnLogout">退出</button>
+    </div>
+
+    <div class="grid grid-2">
+      <!-- 入库登记 -->
+      <div class="card">
+        <h2>① 包裹入库登记</h2>
+        <div class="field">
+          <label>运单号（可空）</label>
+          <input id="regTracking" placeholder="快递单号，如 SF1234567890">
+        </div>
+        <div class="field">
+          <label>收件人姓名</label>
+          <input id="regName" placeholder="如：张伟">
+        </div>
+        <div class="field">
+          <label>收件人手机号</label>
+          <input id="regPhone" placeholder="11 位手机号" maxlength="11">
+        </div>
+        <button class="btn block" id="btnRegister">登记入库</button>
+        <div id="regMsg"></div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">
+        <button class="btn ghost block" id="btnSyncOrders">同步淘宝订单（模拟自动导入）</button>
+        <div id="syncMsg"></div>
+      </div>
+
+      <!-- 登记结果 -->
+      <div class="card hidden" id="regResult">
+        <h2>登记成功 ✓</h2>
+        <p class="muted small">已自动分配货架与取件码，可打印或告知用户。</p>
+        <div class="qr-wrap mt"><div id="regQr"></div></div>
+        <div class="pickup-code" id="regCode"></div>
+        <table class="mt">
+          <tr><th>收件人</th><td id="regRName"></td></tr>
+          <tr><th>货架位置</th><td id="regShelf"></td></tr>
+          <tr><th>运单号</th><td id="regRTracking"></td></tr>
+        </table>
+        <button class="btn ghost block mt" id="btnRegAgain">继续登记下一件</button>
+      </div>
+    </div>
+
+    <!-- 核销 -->
+    <div class="card mt">
+      <h2>② 取件核销</h2>
+      <p class="muted small">支持：单件取件码、包裹二维码、<strong>取件身份码</strong>、<strong>动态取件码</strong>（身份码/动态码=批量核销该账号名下所有待取包裹；动态码 60 秒有效、一次性）。</p>
+      <div class="flex mt" style="max-width: 480px;">
+        <input id="pickCode" placeholder="扫描二维码 / 输入取件码或身份码" autofocus>
+        <button class="btn" id="btnPickup">核销</button>
+      </div>
+      <div id="pickMsg"></div>
+    </div>
+
+    <!-- 包裹列表 -->
+    <div class="card mt">
+      <div class="flex-between">
+        <h2 style="margin:0;">③ 包裹列表</h2>
+        <div class="flex">
+          <select id="filterStatus" style="width:auto;">
+            <option value="">全部状态</option>
+            <option value="pending">待取</option>
+            <option value="picked">已取</option>
+            <option value="expired">滞留</option>
+            <option value="exception">异常</option>
+          </select>
+          <input id="filterKeyword" placeholder="姓名/手机号/取件码/货架" style="width: 220px;">
+          <button class="btn ghost" id="btnFilter">筛选</button>
+        </div>
+      </div>
+      <div class="mt" style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>取件码</th><th>收件人</th><th>手机号</th><th>货架</th><th>状态</th><th>入库时间</th><th>操作</th></tr>
+          </thead>
+          <tbody id="parcelTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 异常工单 -->
+    <div class="card mt">
+      <div class="flex-between">
+        <h2 style="margin:0;">④ 异常工单</h2>
+        <button class="btn ghost sm" id="btnRefreshEx">刷新</button>
+      </div>
+      <div class="mt" style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>#</th><th>取件码</th><th>收件人</th><th>类型</th><th>描述</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody id="exTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+  <script src="static/js/cloud.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="static/js/staff.js"></script>
+</body>
+</html>

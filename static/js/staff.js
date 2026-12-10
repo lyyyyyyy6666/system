@@ -1,102 +1,66 @@
-// 店员端逻辑
-function qs(id) { return document.getElementById(id); }
-const TOKEN_KEY = 'pickgo_token';
+// 店员端逻辑（纯前端 + 云数据库）
+const ROLE_KEY = 'pickgo_role';
 const EX_TYPE = { not_found: '未找到', repeat_pick: '重复取件', damaged: '破损', other: '其他' };
 
-function getToken() { return localStorage.getItem(TOKEN_KEY); }
-
-async function api(path, opts) {
-  opts = opts || {};
-  opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
-  const t = getToken();
-  if (t) opts.headers['Authorization'] = 'Bearer ' + t;
-  const r = await fetch(path, opts);
-  const d = await r.json();
-  if (r.status === 401) { logout(); }
-  return d;
-}
-
-function showMsg(id, text, type) {
-  const el = qs(id);
-  if (!text) { el.innerHTML = ''; el.className = 'msg hidden'; return; }
-  el.className = 'msg ' + (type || 'info');
-  el.textContent = text;
-}
-
-function renderQR(elId, token) {
-  const el = qs(elId);
-  el.innerHTML = '';
-  if (typeof QRCode !== 'undefined') {
-    new QRCode(el, { text: token, width: 140, height: 140 });
-  } else {
-    el.innerHTML = '<span class="muted small">二维码组件未加载</span>';
-  }
-}
-
 function logout() {
-  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(ROLE_KEY);
   qs('workBox').classList.add('hidden');
   qs('loginBox').classList.remove('hidden');
 }
 
-// ---- 登录 ----
-qs('btnLogin').onclick = async function () {
+// ---- 登录（课程演示：前端密码校验；生产应改用云服务 Auth）----
+qs('btnLogin').onclick = function () {
   const username = qs('loginUser').value.trim();
   const password = qs('loginPwd').value;
-  try {
-    const r = await fetch('/api/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: username, password: password })
-    });
-    const d = await r.json();
-    if (!d.ok) { showMsg('loginMsg', d.msg || '登录失败', 'err'); return; }
-    if (d.role !== 'staff' && d.role !== 'admin') {
-      showMsg('loginMsg', '该账号无店员端权限', 'err'); return;
-    }
-    localStorage.setItem(TOKEN_KEY, d.token);
-    enterWorkbench(d);
-  } catch (e) { showMsg('loginMsg', '网络错误', 'err'); }
-};
-
-qs('btnLogout').onclick = function () { logout(); };
-
-function enterWorkbench(d) {
+  let ok = false;
+  if (password === ADMIN_PWD) ok = true;
+  else if (password === STAFF_PWD) ok = true;
+  if (!ok) { showMsg('loginMsg', '密码错误（店员 staff123 / 管理员 admin123）', 'err'); return; }
+  localStorage.setItem(ROLE_KEY, username || 'staff');
   qs('loginBox').classList.add('hidden');
   qs('workBox').classList.remove('hidden');
-  qs('staffName').textContent = d.display_name;
+  qs('staffName').textContent = username || '店员';
   loadParcels();
   loadExceptions();
-}
+};
+
+qs('btnLogout').onclick = logout;
 
 // ---- 入库登记 ----
 qs('btnRegister').onclick = async function () {
   const tracking_no = qs('regTracking').value.trim();
   const recipient_name = qs('regName').value.trim();
   const recipient_phone = qs('regPhone').value.trim();
-  if (!recipient_name || !recipient_phone) {
-    showMsg('regMsg', '请填写收件人姓名与手机号', 'err'); return;
-  }
+  if (!recipient_name || !recipient_phone) { showMsg('regMsg', '请填写收件人姓名与手机号', 'err'); return; }
   try {
-    const d = await api('/api/parcels', {
-      method: 'POST',
-      body: JSON.stringify({
-        tracking_no: tracking_no, recipient_name: recipient_name,
-        recipient_phone: recipient_phone
-      })
-    });
-    if (!d.ok) { showMsg('regMsg', d.msg || '登记失败', 'err'); return; }
+    if (tracking_no) {
+      const { data: exist } = await db.from('parcels').select('id').eq('tracking_no', tracking_no);
+      if (exist && exist.length > 0) { showMsg('regMsg', '该运单号已入库，请勿重复登记', 'err'); return; }
+    }
+    const shelf = await assignShelf();
+    const code = await genPickupCode();
+    const qr = 'PK-' + randHex(16);
+    const { data: created, error } = await db.from('parcels').insert({
+      tracking_no: tracking_no || null,
+      recipient_name: recipient_name,
+      recipient_phone: recipient_phone,
+      shelf_no: shelf,
+      pickup_code: code,
+      qr_token: qr,
+      status: 'pending',
+    }).select();
+    if (error) { showMsg('regMsg', '登记失败：' + error.message, 'err'); return; }
+    const p = created[0];
     showMsg('regMsg', '');
-    const p = d.parcel;
     qs('regResult').classList.remove('hidden');
     qs('regCode').textContent = p.pickup_code;
     qs('regShelf').textContent = p.shelf_no;
     qs('regRName').textContent = p.recipient_name;
     qs('regRTracking').textContent = p.tracking_no || '—';
-    renderQR('regQr', p.qr_token);
+    renderQR('regQr', p.qr_token, 140);
     qs('regTracking').value = ''; qs('regName').value = ''; qs('regPhone').value = '';
     loadParcels();
-  } catch (e) { showMsg('regMsg', '网络错误', 'err'); }
+  } catch (e) { showMsg('regMsg', '登记失败：' + (e.message || e), 'err'); }
 };
 
 qs('btnRegAgain').onclick = function () {
@@ -105,27 +69,65 @@ qs('btnRegAgain').onclick = function () {
 };
 
 // ---- 核销 ----
+async function pickupByIdentity(account) {
+  const phones = account.phones || [];
+  const { data: pendings } = await db.from('parcels').select('*')
+    .in('recipient_phone', phones).eq('status', 'pending');
+  if (!pendings || pendings.length === 0) { throw new Error('该账号名下当前没有待取包裹'); }
+  const now = new Date().toISOString();
+  for (const p of pendings) {
+    await db.from('parcels').update({ status: 'picked', picked_at: now }).eq('id', p.id);
+  }
+  return { type: 'identity', name: maskName(account.name || phones[0]), count: pendings.length };
+}
+
 async function doPickup() {
   const code = qs('pickCode').value.trim();
   if (!code) { showMsg('pickMsg', '请输入取件码或扫描二维码', 'err'); return; }
   try {
-    const d = await api('/api/parcels/pickup', {
-      method: 'POST', body: JSON.stringify({ code: code })
-    });
-    if (d.ok) {
-      if (d.count && d.count > 1) {
-        showMsg('pickMsg', '✓ 身份码核销 ' + d.count + ' 个包裹：' + d.recipient_name, 'ok');
-      } else {
-        showMsg('pickMsg', '✓ 核销成功：' + d.recipient_name +
-          (d.shelf_no ? '（货架 ' + d.shelf_no + '）' : ''), 'ok');
-      }
-    } else {
-      showMsg('pickMsg', d.msg || '核销失败', 'err');
+    // 1) 单件凭证（取件码 / 包裹二维码）
+    const { data: parcels } = await db.from('parcels').select('*')
+      .or('pickup_code.eq.' + code + ',qr_token.eq.' + code);
+    if (parcels && parcels.length > 0) {
+      const p = parcels[0];
+      if (p.status === 'picked') { showMsg('pickMsg', '该包裹已取件，请勿重复核销', 'err'); return; }
+      if (p.status === 'exception') { showMsg('pickMsg', '该包裹处于异常状态，请先处理异常', 'err'); return; }
+      await db.from('parcels').update({ status: 'picked', picked_at: new Date().toISOString() }).eq('id', p.id);
+      showMsg('pickMsg', '✓ 核销成功：' + maskName(p.recipient_name) + '（货架 ' + p.shelf_no + '）', 'ok');
+      qs('pickCode').value = ''; qs('pickCode').focus();
+      loadParcels();
+      return;
     }
-    qs('pickCode').value = '';
-    qs('pickCode').focus();
-    loadParcels();
-  } catch (e) { showMsg('pickMsg', '网络错误', 'err'); }
+    // 2) 身份码（批量核销）
+    const { data: accs } = await db.from('accounts').select('*')
+      .or('identity_code.eq.' + code + ',identity_qr_token.eq.' + code);
+    if (accs && accs.length > 0) {
+      const r = await pickupByIdentity(accs[0]);
+      showMsg('pickMsg', '✓ 身份码核销 ' + r.count + ' 个包裹：' + r.name, 'ok');
+      qs('pickCode').value = ''; qs('pickCode').focus();
+      loadParcels();
+      return;
+    }
+    // 3) 动态取件码
+    const { data: tokens } = await db.from('pickup_tokens').select('*').eq('token', code);
+    if (tokens && tokens.length > 0) {
+      const t = tokens[0];
+      if (t.used) { showMsg('pickMsg', '动态取件码已使用，请刷新后重试', 'err'); return; }
+      if (new Date(t.expires_at) < new Date()) { showMsg('pickMsg', '动态取件码已过期，请刷新', 'err'); return; }
+      await db.from('pickup_tokens').update({ used: true }).eq('id', t.id);
+      const { data: accs2 } = await db.from('accounts').select('*').eq('id', t.account_id);
+      if (accs2 && accs2.length > 0) {
+        const r = await pickupByIdentity(accs2[0]);
+        showMsg('pickMsg', '✓ 动态码核销 ' + r.count + ' 个包裹：' + r.name, 'ok');
+      } else {
+        showMsg('pickMsg', '动态取件码对应的账号不存在', 'err');
+      }
+      qs('pickCode').value = ''; qs('pickCode').focus();
+      loadParcels();
+      return;
+    }
+    showMsg('pickMsg', '取件码/身份码无效，请核对', 'err');
+  } catch (e) { showMsg('pickMsg', '核销失败：' + (e.message || e), 'err'); }
 }
 qs('btnPickup').onclick = doPickup;
 qs('pickCode').onkeydown = function (e) { if (e.key === 'Enter') doPickup(); };
@@ -134,33 +136,28 @@ qs('pickCode').onkeydown = function (e) { if (e.key === 'Enter') doPickup(); };
 async function loadParcels() {
   const status = qs('filterStatus').value;
   const keyword = qs('filterKeyword').value.trim();
-  const q = new URLSearchParams();
-  if (status) q.set('status', status);
-  if (keyword) q.set('keyword', keyword);
-  const d = await api('/api/parcels?' + q.toString());
+  let q = db.from('parcels').select('*').order('id', { ascending: false }).limit(200);
+  if (status) q = q.eq('status', status);
+  if (keyword) {
+    q = q.or('recipient_name.ilike.%' + keyword + '%,recipient_phone.ilike.%' + keyword +
+      '%,pickup_code.ilike.%' + keyword + '%,tracking_no.ilike.%' + keyword +
+      '%,shelf_no.ilike.%' + keyword + '%');
+  }
+  const { data } = await q;
   const tbody = qs('parcelTbody');
   tbody.innerHTML = '';
-  (d.parcels || []).forEach(function (p) {
+  (data || []).forEach(function (p) {
     const tr = document.createElement('tr');
-    let op = '';
-    if (p.status === 'pending') {
-      op = '<button class="btn ghost sm" onclick="callParcel(' + p.id + ')">叫号</button>';
-    }
     tr.innerHTML =
       '<td><strong>' + p.pickup_code + '</strong></td>' +
       '<td>' + p.recipient_name + '</td>' +
       '<td class="small muted">' + p.recipient_phone + '</td>' +
       '<td>' + (p.shelf_no || '—') + '</td>' +
-      '<td><span class="tag ' + p.status + '">' + p.status_text + '</span></td>' +
-      '<td class="small muted">' + (p.registered_at || '') + '</td>' +
-      '<td>' + op + '</td>';
+      '<td><span class="tag ' + p.status + '">' + (STATUS_TEXT[p.status] || p.status) + '</span></td>' +
+      '<td class="small muted">' + (p.registered_at ? new Date(p.registered_at).toLocaleString() : '') + '</td>' +
+      '<td></td>';
     tbody.appendChild(tr);
   });
-}
-
-async function callParcel(id) {
-  const d = await api('/api/call', { method: 'POST', body: JSON.stringify({ parcel_id: id }) });
-  if (d.ok) { alert('已叫号：取件码 ' + d.pickup_code + '（货架 ' + d.shelf_no + '）'); }
 }
 
 qs('btnFilter').onclick = loadParcels;
@@ -168,10 +165,10 @@ qs('filterStatus').onchange = loadParcels;
 
 // ---- 异常工单 ----
 async function loadExceptions() {
-  const d = await api('/api/exceptions');
+  const { data } = await db.from('exceptions').select('*').order('id', { ascending: false });
   const tbody = qs('exTbody');
   tbody.innerHTML = '';
-  (d.exceptions || []).forEach(function (ex) {
+  (data || []).forEach(function (ex) {
     const tr = document.createElement('tr');
     let op = '';
     if (ex.status === 'open') {
@@ -179,49 +176,34 @@ async function loadExceptions() {
     }
     tr.innerHTML =
       '<td class="muted">#' + ex.id + '</td>' +
-      '<td>' + (ex.pickup_code || '—') + '</td>' +
-      '<td>' + (ex.recipient_name || '—') + '</td>' +
+      '<td>—</td>' +
+      '<td>—</td>' +
       '<td>' + (EX_TYPE[ex.type] || ex.type) + '</td>' +
       '<td class="small muted">' + (ex.description || '') + '</td>' +
-      '<td><span class="tag ' + ex.status + '">' + (ex.status === 'open' ? '待处理' : '已处理') + '</span></td>' +
+      '<td><span class="tag ' + (ex.status === 'open' ? 'open' : 'resolved') + '">' +
+      (ex.status === 'open' ? '待处理' : '已处理') + '</span></td>' +
       '<td>' + op + '</td>';
     tbody.appendChild(tr);
   });
 }
 
 async function resolveEx(id) {
-  const d = await api('/api/exceptions/' + id + '/resolve', { method: 'POST', body: '{}' });
-  if (d.ok) { loadExceptions(); loadParcels(); }
+  await db.from('exceptions').update({ status: 'resolved' }).eq('id', id);
+  loadExceptions();
+  loadParcels();
 }
 
 qs('btnRefreshEx').onclick = loadExceptions;
 
-// ---- 同步淘宝订单（模拟自动导入）----
+// ---- 同步订单（模拟自动导入）----
 qs('btnSyncOrders').onclick = async function () {
   showMsg('syncMsg', '同步中…', 'info');
   try {
-    const d = await api('/api/sync/orders', { method: 'POST', body: '{}' });
-    if (d.ok) {
-      showMsg('syncMsg', d.msg, 'ok');
-    } else {
-      showMsg('syncMsg', d.msg || '同步失败', 'err');
+    let total = 0;
+    for (const phone of Object.keys(MOCK_PARCELS)) {
+      total += await syncByPhone(phone);
     }
+    showMsg('syncMsg', '同步完成，新增 ' + total + ' 个包裹', 'ok');
     loadParcels();
-  } catch (e) { showMsg('syncMsg', '网络错误', 'err'); }
+  } catch (e) { showMsg('syncMsg', '同步失败：' + (e.message || e), 'err'); }
 };
-
-// 自动登录态检查
-(function () {
-  if (getToken()) {
-    fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + getToken() } })
-      .then(r => r.json())
-      .then(d => {
-        if (d.ok && d.user) {
-          enterWorkbench({ display_name: d.user.display_name });
-        } else {
-          logout();
-        }
-      })
-      .catch(() => logout());
-  }
-})();

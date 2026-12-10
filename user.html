@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>用户端 · 驿站取件系统</title>
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">驿</span> 驿站取件系统 · 用户端</div>
+    <nav class="nav">
+      <a href="user.html" class="active">我的包裹</a>
+      <a href="staff.html">店员端</a>
+      <a href="admin.html">管理端</a>
+      <a href="display.html">大屏</a>
+    </nav>
+  </header>
+
+  <div class="container" style="max-width: 760px;">
+    <!-- 绑定手机号 -->
+    <div class="card">
+      <h2>① 绑定手机号（可多号）</h2>
+      <p class="muted small">绑定后生成「取件身份码」，可追加绑定多个手机号（自己+家人），一键查看名下所有快递。</p>
+      <div class="field">
+        <label>手机号</label>
+        <input id="bindPhone" placeholder="请输入 11 位手机号" maxlength="11">
+      </div>
+      <div class="field">
+        <label>姓名（可选）</label>
+        <input id="bindName" placeholder="该手机号的收件人姓名">
+      </div>
+      <div class="field">
+        <label>身份码（追加绑定时填写，首次绑定留空）</label>
+        <input id="bindIdentity" placeholder="已有身份码则填入，把新手机号绑定到同一账号" maxlength="6">
+      </div>
+      <button class="btn block" id="btnBind">绑定</button>
+      <div id="bindMsg"></div>
+
+      <div id="bindResult" class="hidden mt">
+        <div class="qr-wrap"><div id="identityQr"></div></div>
+        <div class="pickup-code" id="identityCode"></div>
+        <p class="center small">取件身份码（长期凭证，取件时出示）</p>
+        <p class="center muted small mt">已绑定手机号：<span id="boundPhones"></span></p>
+      </div>
+    </div>
+
+    <!-- 我的包裹 -->
+    <div class="card mt">
+      <div class="flex-between">
+        <h2 style="margin:0;">② 我的包裹（一键查件）</h2>
+        <button class="btn ghost sm" id="btnSync">同步我的快递</button>
+      </div>
+      <p class="muted small">用「任一绑定手机号 + 身份码」，聚合查看名下所有平台快递；点「同步」把新到快递导入系统。</p>
+      <div class="flex mt">
+        <input id="minePhone" placeholder="绑定手机号" maxlength="11">
+        <input id="mineIdentity" placeholder="身份码" maxlength="6">
+        <button class="btn" id="btnMine">查询</button>
+      </div>
+      <div id="mineMsg"></div>
+      <div id="mineList" class="mt"></div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">
+      <div class="flex-between">
+        <h3 style="margin:0;">出示取件码（动态 · 防冒用）</h3>
+        <button class="btn" id="btnPickupToken">生成动态取件码</button>
+      </div>
+      <p class="muted small">动态取件码 60 秒有效、一次性，出示给店员扫码核销；过期自动失效，需重新生成。</p>
+      <div id="tokenBox" class="hidden mt center">
+        <div class="qr-wrap"><div id="tokenQr"></div></div>
+        <div class="pickup-code" id="tokenCode"></div>
+        <p class="small muted" id="tokenCountdown"></p>
+      </div>
+    </div>
+
+    <!-- 单件查询 -->
+    <div class="card mt">
+      <h2>③ 单件查询</h2>
+      <p class="muted small">未绑定的情况下，也可用「手机号 + 取件码」查单件包裹。</p>
+      <div class="field">
+        <label>收件手机号</label>
+        <input id="phone" placeholder="请输入 11 位手机号" maxlength="11">
+      </div>
+      <div class="field">
+        <label>取件码</label>
+        <input id="code" placeholder="请输入 6 位取件码" maxlength="6">
+      </div>
+      <button class="btn block" id="btnQuery">查询包裹</button>
+      <div id="msg"></div>
+      <div class="mt hidden" id="result">
+        <div class="flex-between">
+          <h3 style="margin:0;">包裹信息</h3>
+          <span class="tag" id="statusTag"></span>
+        </div>
+        <div class="qr-wrap mt"><div id="qrcode"></div></div>
+        <div class="pickup-code" id="pickupCode"></div>
+        <table class="mt">
+          <tr><th>收件人</th><td id="rName"></td></tr>
+          <tr><th>货架位置</th><td id="rShelf"></td></tr>
+          <tr><th>运单号</th><td id="rTracking"></td></tr>
+          <tr><th>入库时间</th><td id="rTime"></td></tr>
+          <tr><th>取件时间</th><td id="rPicked"></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- 异常反馈 -->
+    <div class="card mt">
+      <h2>④ 异常反馈</h2>
+      <p class="muted small">包裹找不到、破损或已取却显示未取？请在这里反馈。</p>
+      <div class="field">
+        <label>手机号</label>
+        <input id="exPhone" placeholder="收件手机号" maxlength="11">
+      </div>
+      <div class="field">
+        <label>取件码</label>
+        <input id="exCode" placeholder="6 位取件码" maxlength="6">
+      </div>
+      <div class="field">
+        <label>异常类型</label>
+        <select id="exType">
+          <option value="not_found">包裹未找到</option>
+          <option value="repeat_pick">疑似重复取件</option>
+          <option value="damaged">包裹破损</option>
+          <option value="other">其他</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>问题描述</label>
+        <textarea id="exDesc" rows="2" placeholder="请简要描述问题"></textarea>
+      </div>
+      <button class="btn block ghost" id="btnEx">提交反馈</button>
+      <div id="exMsg"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+  <script src="static/js/cloud.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="static/js/user.js"></script>
+</body>
+</html>
