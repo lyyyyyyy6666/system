@@ -172,3 +172,82 @@ tr:hover td { background: #f7fbff; }
   display: inline-block; min-width: 20px; padding: 2px 8px; border-radius: 20px;
   background: var(--danger); color: #fff; font-size: 12px; text-align: center;
 }
+
+/* ============================================================
+   货架地图（ShelfMap）
+   ============================================================ */
+.sm-root { display: block; }
+.sm-toolbar {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+}
+.sm-search { display: flex; gap: 8px; align-items: center; }
+.sm-search input {
+  width: 220px; padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: 8px; font-size: 13px;
+}
+.sm-search input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(47,128,237,.13); }
+.sm-legend { display: flex; gap: 12px; flex-wrap: wrap; }
+.sm-lg { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.sm-lg i { width: 13px; height: 13px; border-radius: 3px; border: 1px solid; display: inline-block; }
+
+.sm-body { display: flex; gap: 16px; align-items: flex-start; }
+.sm-canvas {
+  flex: 1 1 auto; min-width: 0; background: #fff; border: 1px solid var(--border);
+  border-radius: 10px; padding: 6px; overflow: hidden;
+}
+.sm-svg { display: block; width: 100%; height: auto; }
+.sm-cell { cursor: pointer; }
+.sm-cell:hover rect { stroke: var(--primary); stroke-width: 1.6; }
+.sm-cell:focus { outline: none; }
+.sm-cell:focus rect { stroke: var(--primary); stroke-width: 2; }
+.sm-cell.is-active rect { filter: drop-shadow(0 0 4px rgba(47,128,237,.5)); }
+.sm-cell.is-plan rect { filter: drop-shadow(0 0 3px rgba(242,153,74,.55)); }
+
+.sm-panel {
+  flex: 0 0 288px; width: 288px; background: #fff; border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px; box-shadow: var(--shadow);
+}
+.sm-ptitle { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.sm-badge-opt {
+  margin-left: 8px; font-size: 11px; font-weight: 500; padding: 1px 8px;
+  border-radius: 20px; background: var(--primary-light); color: var(--primary);
+}
+.sm-pmeta { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+.sm-bar { height: 8px; border-radius: 8px; background: #eef3f9; overflow: hidden; margin: 8px 0; }
+.sm-bar i { display: block; height: 100%; border-radius: 8px; transition: width .3s; }
+
+.sm-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 14px; }
+.sm-metrics div { text-align: center; background: #f7fbff; border-radius: 8px; padding: 8px 4px; }
+.sm-metrics b { display: block; font-size: 18px; color: var(--primary); font-weight: 700; }
+.sm-metrics span { font-size: 11px; color: var(--muted); }
+
+.sm-steps { list-style: none; padding: 0; margin: 0; }
+.sm-stepitem {
+  display: flex; align-items: center; gap: 10px; padding: 8px 6px;
+  border-bottom: 1px dashed var(--border); cursor: pointer; border-radius: 6px;
+}
+.sm-stepitem:hover { background: #f7fbff; }
+.sm-num {
+  flex: 0 0 22px; height: 22px; border-radius: 50%; background: #f2994a; color: #fff;
+  font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+}
+.sm-nobox { flex: 1 1 auto; min-width: 0; }
+.sm-nobox b { display: block; font-size: 13px; }
+.sm-nobox em { display: block; font-style: normal; font-size: 11px; color: var(--muted); }
+.sm-nocnt { flex: 0 0 auto; font-size: 11px; color: var(--muted); }
+.sm-tip { font-size: 12px; color: var(--muted); margin-top: 12px; line-height: 1.7; }
+.sm-mine { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+.sm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sm-chip {
+  padding: 5px 12px; border-radius: 20px; border: 1px solid #cfe0f5;
+  background: #f3f9ff; color: var(--primary); font-size: 12px; cursor: pointer;
+}
+.sm-chip:hover { background: #e6f1fe; }
+
+@media (max-width: 860px) {
+  .sm-body { flex-direction: column; }
+  .sm-panel { flex: 1 1 auto; width: 100%; }
+  .sm-search input { width: 100%; }
+  .sm-search { width: 100%; }
+}

@@ -11,13 +11,14 @@
     <div class="brand"><span class="logo">驿</span> 驿站取件系统 · 用户端</div>
     <nav class="nav">
       <a href="user.html" class="active">我的包裹</a>
+      <a href="map.html">货架地图</a>
       <a href="staff.html">店员端</a>
       <a href="admin.html">管理端</a>
       <a href="display.html">大屏</a>
     </nav>
   </header>
 
-  <div class="container" style="max-width: 760px;">
+  <div class="container" style="max-width: 1000px;">
     <!-- 绑定手机号 -->
     <div class="card">
       <h2>① 绑定手机号（可多号）</h2>
@@ -104,6 +105,18 @@
       </div>
     </div>
 
+    <!-- 取件地图与路线 -->
+    <div class="card mt">
+      <div class="flex-between">
+        <h2 style="margin:0;">🗺️ 取件地图 · 多件最优路线</h2>
+        <button class="btn ghost sm" id="btnMapPlan">用我的待取包裹规划路线</button>
+      </div>
+      <p class="muted small mt" style="margin-top:8px;">
+        查询到包裹后，地图会自动定位到你包裹所在的货架；有多件待取时，点右上角按钮即可算出最省路的取件顺序。
+      </p>
+      <div id="shelfMap" class="mt"></div>
+    </div>
+
     <!-- 异常反馈 -->
     <div class="card mt">
       <h2>④ 异常反馈</h2>
@@ -137,6 +150,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
   <script src="static/js/cloud.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="static/js/shelfmap-layout.js"></script>
+  <script src="static/js/shelfmap.js"></script>
   <script src="static/js/user.js"></script>
 </body>
 </html>

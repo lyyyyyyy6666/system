@@ -47,19 +47,22 @@ async function genIdentityCode() {
   }
 }
 
-// 货架分配：在 A01~C12 中选「待取包裹最少」的货架
+// 货架分配：在 1~281 号中选「待取包裹最少」的货架
+// 货架号与驿站平面图一一对应（见 static/js/shelfmap-layout.js），
+// 这样用户查到的货架号能直接在地图上定位。
+const SHELF_MIN = 1;
+const SHELF_MAX = 281;
+
 async function assignShelf() {
   const { data } = await db.from('parcels').select('shelf_no').eq('status', 'pending');
   const used = {};
   (data || []).forEach(function (r) { if (r.shelf_no) used[r.shelf_no] = (used[r.shelf_no] || 0) + 1; });
-  let best = 'A01', bestCount = Infinity;
-  ['A', 'B', 'C'].forEach(function (z) {
-    for (let i = 1; i <= 12; i++) {
-      const shelf = z + String(i).padStart(2, '0');
-      const c = used[shelf] || 0;
-      if (c < bestCount) { bestCount = c; best = shelf; }
-    }
-  });
+  let best = String(SHELF_MIN), bestCount = Infinity;
+  for (let i = SHELF_MIN; i <= SHELF_MAX; i++) {
+    const shelf = String(i);
+    const c = used[shelf] || 0;
+    if (c < bestCount) { bestCount = c; best = shelf; }
+  }
   return best;
 }
 
