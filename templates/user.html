@@ -161,7 +161,23 @@
         <span class="pt-chart-title">今日各时段拥挤度预测</span>
         <span class="pt-updated" id="ptUpdated"></span>
       </div>
-      <div class="pt-chart" id="ptChart"></div>
+
+      <div class="pt-legend">
+        <span><i class="lg lg-idle"></i>空闲</span>
+        <span><i class="lg lg-mid"></i>适中</span>
+        <span><i class="lg lg-busy"></i>较忙</span>
+        <span><i class="lg lg-hot"></i>拥挤</span>
+        <span class="pt-legend-rec"><i class="lg lg-rec"></i>推荐时段</span>
+      </div>
+
+      <div class="pt-chart-wrap">
+        <div class="pt-yaxis">
+          <span style="top:0%">100%</span>
+          <span style="top:50%">50%</span>
+          <span style="top:100%">0</span>
+        </div>
+        <div class="pt-chart" id="ptChart"></div>
+      </div>
       <div class="pt-tip" id="ptTip"></div>
     </div>
 

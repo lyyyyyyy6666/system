@@ -410,47 +410,127 @@ tr:hover td { background: #f7fbff; }
 .pt-chart-title { font-size: 13px; font-weight: 600; color: #4a5568; }
 .pt-updated { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-.pt-chart {
-  display: flex; align-items: flex-end; gap: 3px;
-  height: 132px; margin-top: 10px; padding: 16px 2px 0;
-  border-bottom: 1px solid var(--border); position: relative;
+/* 图例 */
+.pt-legend {
+  display: flex; flex-wrap: wrap; gap: 6px 16px;
+  margin-top: 10px; font-size: 11px; color: var(--muted); align-items: center;
 }
+.pt-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.pt-legend .lg { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.pt-legend .lg-idle { background: #7fd1a4; }
+.pt-legend .lg-mid  { background: #6fb3e8; }
+.pt-legend .lg-busy { background: #f5b661; }
+.pt-legend .lg-hot  { background: #ef7d70; }
+.pt-legend .lg-rec  { background: #f2994a; box-shadow: 0 0 0 2px rgba(242,153,74,.28); }
+.pt-legend-rec { margin-left: auto; font-weight: 600; color: #e07b1f; }
+
+/* 图表外框：Y 轴 + 绘图区 */
+.pt-chart-wrap { display: flex; gap: 8px; margin-top: 12px; }
+
+.pt-yaxis {
+  flex: 0 0 34px; position: relative; height: 160px;
+  font-size: 10px; color: #a8b6c6; font-variant-numeric: tabular-nums;
+}
+.pt-yaxis span {
+  position: absolute; right: 0; transform: translateY(-50%);
+  line-height: 1;
+}
+.pt-yaxis span:first-child { transform: translateY(0); }
+.pt-yaxis span:last-child { transform: translateY(-100%); }
+
+.pt-chart {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: flex-end; gap: 2px;
+  height: 160px; padding: 0 1px;
+  border-bottom: 1px solid #d7e3f0; position: relative;
+}
+/* 50% 与 100% 网格线（仅装饰，不参与布局） */
+.pt-chart::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+  pointer-events: none; z-index: 0;
+  background:
+    linear-gradient(to bottom, #e8f0f9, #e8f0f9) 0 0 / 100% 1px no-repeat,
+    linear-gradient(to bottom, #e8f0f9, #e8f0f9) 0 50% / 100% 1px no-repeat;
+}
+
 .pt-bar-col {
   flex: 1 1 0; min-width: 0; height: 100%; position: relative;
   display: flex; flex-direction: column; justify-content: flex-end;
+  z-index: 1;
 }
+/* 推荐区间的浅色底衬（只铺在柱子上，避免视觉上覆盖相邻时段） */
+.pt-bar-col.is-rec::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+  background: rgba(242,153,74,.10); z-index: 0;
+}
+.pt-bar-col.is-rec-start::before { border-radius: 4px 0 0 0; }
+.pt-bar-col.is-rec-end::before { border-radius: 0 4px 0 0; }
+
 .pt-bar {
   width: 100%; height: 100%; display: flex; align-items: flex-end;
-  border-radius: 4px 4px 0 0; overflow: hidden;
+  border-radius: 3px 3px 0 0; overflow: hidden; position: relative; z-index: 1;
 }
 .pt-bar i {
-  display: block; width: 100%; height: 0; border-radius: 4px 4px 0 0;
+  display: block; width: 100%; height: 0; border-radius: 3px 3px 0 0;
   transition: height .7s cubic-bezier(.4,0,.2,1), background-color .4s;
 }
-.pt-bar i.lv-idle { background: #7fd1a4; }
-.pt-bar i.lv-mid  { background: #6fb3e8; }
-.pt-bar i.lv-busy { background: #f5b661; }
-.pt-bar i.lv-hot  { background: #ef7d70; }
+.pt-bar i.lv-idle { background: linear-gradient(180deg, #8fdab2, #6cc496); }
+.pt-bar i.lv-mid  { background: linear-gradient(180deg, #82c0ec, #5aa5de); }
+.pt-bar i.lv-busy { background: linear-gradient(180deg, #f8c577, #eda94d); }
+.pt-bar i.lv-hot  { background: linear-gradient(180deg, #f29184, #e6665a); }
 
-.pt-bar-col.is-now .pt-bar i { box-shadow: 0 0 0 2px rgba(43,108,176,.28) inset; }
-.pt-bar-col.is-rec .pt-bar i { background: #f2994a !important; }
+/* 推荐区间的柱子：橙色 + 顶部圆点强调 */
+.pt-bar-col.is-rec .pt-bar i {
+  background: linear-gradient(180deg, #ffb36b, #f2994a) !important;
+  box-shadow: 0 2px 8px rgba(242,153,74,.35);
+}
+/* 当前时段：顶部标记蓝点，不再用 outline 抢推荐色 */
+.pt-bar-col.is-now .pt-bar::after {
+  content: ''; position: absolute; top: -6px; left: 50%; transform: translateX(-50%);
+  width: 6px; height: 6px; border-radius: 50%; background: var(--primary);
+  box-shadow: 0 0 0 2px #fff;
+}
 
 .pt-bar-label {
-  position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%);
-  font-size: 10px; color: var(--muted); white-space: nowrap;
+  position: absolute; bottom: -17px; left: 50%; transform: translateX(-50%);
+  font-size: 9px; color: #9babbc; white-space: nowrap; letter-spacing: -.2px;
 }
-.pt-bar-col.is-rec .pt-bar-label { color: #e07b1f; font-weight: 600; }
+.pt-bar-col.is-rec .pt-bar-label { color: #e07b1f; font-weight: 700; }
+.pt-bar-col.is-now .pt-bar-label { color: var(--primary); font-weight: 700; }
+
+/* 推荐标注：浮在推荐区间上方的气泡 */
+.pt-rec-badge {
+  position: absolute; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center;
+  pointer-events: none; z-index: 8;
+  opacity: 0; transition: opacity .3s, left .6s cubic-bezier(.4,0,.2,1), bottom .6s;
+}
+.pt-rec-badge.show { opacity: 1; }
+.pt-rec-badge b {
+  background: linear-gradient(135deg, #ffa84d, #f2994a); color: #fff;
+  font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px;
+  white-space: nowrap; box-shadow: 0 3px 10px rgba(242,153,74,.45);
+  animation: ptBadgeFloat 2.4s ease-in-out infinite;
+}
+.pt-rec-badge i {
+  width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent;
+  border-top: 6px solid #f2994a; margin-top: 1px;
+}
+@keyframes ptBadgeFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
+}
 
 .pt-bar-tip {
   position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%) translateY(-4px);
   background: rgba(30,45,70,.92); color: #fff; font-size: 11px; white-space: nowrap;
   padding: 3px 8px; border-radius: 6px; opacity: 0; pointer-events: none;
-  transition: opacity .15s; z-index: 5;
+  transition: opacity .15s; z-index: 9;
 }
 .pt-bar-col:hover .pt-bar-tip { opacity: 1; }
 
 .pt-tip {
-  margin-top: 26px; font-size: 13px; line-height: 1.7;
+  margin-top: 30px; font-size: 13px; line-height: 1.7;
   background: #f3f9ff; border-left: 3px solid var(--primary);
   padding: 10px 14px; border-radius: 0 8px 8px 0; color: #2d4a6b;
 }

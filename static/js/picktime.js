@@ -113,11 +113,20 @@
 
   // ---------- 5. 渲染 ----------
   var bars = [];   // 复用 DOM，避免每次重建导致动画抖动
+  var recBadge = null;  // 推荐标注（浮在推荐区间上方）
 
   function buildChart() {
     root.innerHTML = '';
     bars = [];
+    recBadge = null;
     var n = BASE.length;
+
+    // 推荐标注：绝对定位在图表内的浮层，随推荐区间移动
+    recBadge = document.createElement('div');
+    recBadge.className = 'pt-rec-badge';
+    recBadge.innerHTML = '<b>推荐</b><i></i>';
+    root.appendChild(recBadge);
+
     for (var i = 0; i < n; i++) {
       var col = document.createElement('div');
       col.className = 'pt-bar-col';
@@ -137,8 +146,8 @@
       root.appendChild(col);
       bars.push({ col: col, fill: fill, tip: tip });
 
-      // 每 2 小时显示一次刻度（8:00 / 10:00 / ...）
-      if (i % 4 === 0) {
+      // 每小时（每 2 个槽）显示一次时间刻度
+      if (i % 2 === 0) {
         var lab = document.createElement('span');
         lab.className = 'pt-bar-label';
         lab.textContent = slotLabel(i);
@@ -147,19 +156,53 @@
     }
   }
 
-  // 统一计算「要高亮的推荐区间」：现在空闲就高亮当前时段，否则用算法结果
-  function highlightRange(rec) {
+  // 统一求解「推荐状态」：图表高亮、气泡标注、顶部文字全部从这里取数，保证永不打架
+  function solvedState(rec) {
     var cur = currentSlot();
     var curV = liveCrowd(cur);
-    if (curV < 32 && cur < BASE.length) {
-      return { start: cur, end: Math.min(cur + 1, BASE.length) };
+    var jitter = (Math.random() - 0.5) * 2.4;
+    var people = crowdToPeople(curV, jitter);
+
+    // 若「现在」就明显空闲，直接把当前时段作为推荐
+    var useNow = curV < 32 && cur < BASE.length;
+    var start, end, avg, recPeople;
+    if (useNow) {
+      start = cur;
+      end = Math.min(cur + 1, BASE.length);
+      avg = curV;
+      recPeople = people;          // 与右侧「当前人数」保持同一个数字
+    } else {
+      start = rec.start;
+      end = rec.end;
+      avg = rec.avg;
+      recPeople = crowdToPeople(avg, 0);
     }
-    return { start: rec.start, end: rec.end };
+    return {
+      cur: cur, curV: curV, people: people, wait: peopleToWait(people),
+      useNow: useNow, start: start, end: end, avg: avg,
+      recPeople: recPeople, recWait: peopleToWait(recPeople)
+    };
   }
 
-  function paintChart(rec) {
-    var cur = currentSlot();
-    var hl = highlightRange(rec);
+  // 把推荐标注移到推荐区间正中上方
+  function placeBadge(start, end) {
+    if (!recBadge || !bars.length) return;
+    var s = Math.max(0, Math.min(start, bars.length - 1));
+    var e = Math.max(s + 1, Math.min(end, bars.length));
+    var colW = 100 / bars.length;
+    var center = (s + e) / 2 * colW;  // 区间中心百分比
+    recBadge.style.left = center + '%';
+
+    // 标注高度贴着该区间最高柱子的顶上
+    var peak = 0;
+    for (var i = s; i < e; i++) peak = Math.max(peak, liveCrowd(i));
+    recBadge.style.bottom = Math.max(6, Math.round(peak) + 10) + '%';
+    recBadge.classList.add('show');
+  }
+
+  function paintChart(rec, st) {
+    var cur = st.cur;
+    var hl = st;
     for (var i = 0; i < bars.length; i++) {
       var v = liveCrowd(i);
       var lv = crowdLevel(v);
@@ -171,39 +214,30 @@
       var isRec = i >= hl.start && i < hl.end;
       b.col.classList.toggle('is-rec', isRec);
       b.col.classList.toggle('is-now', i === cur);
+      // 推荐区间首尾做视觉收边
+      b.col.classList.toggle('is-rec-start', isRec && i === hl.start);
+      b.col.classList.toggle('is-rec-end', isRec && i === hl.end - 1);
     }
+    placeBadge(hl.start, hl.end);
   }
 
-  function paintHero(rec) {
-    var cur = currentSlot();
-    var curV = liveCrowd(cur);
+  function paintHero(rec, st) {
+    var cur = st.cur;
+    var curV = st.curV;
+    var useNow = st.useNow;
 
-    // 若「现在」就明显空闲，直接把当前时段作为最佳时间，避免文案与推荐自相矛盾
-    var nowIdle = curV < 32;
-    var useNow = nowIdle && cur < BASE.length;
-    var s, e, avg;
-    if (useNow) {
-      s = slotLabel(cur);
-      e = (cur + 1) < BASE.length ? slotLabel(cur + 1) : (CLOSE_H + ':00');
-      avg = curV;
-    } else {
-      s = slotLabel(rec.start);
-      e = rec.end < BASE.length ? slotLabel(rec.end) : (CLOSE_H + ':00');
-      avg = rec.avg;
-    }
+    var s = slotLabel(st.start);
+    var e = st.end < BASE.length ? slotLabel(st.end) : (CLOSE_H + ':00');
+    var avg = st.avg;
+    var recWait = st.recWait;
     qsText('ptBestTime', s + ' - ' + e);
 
     var lvRec = crowdLevel(avg);
-    var recPeople = crowdToPeople(avg, 0);
-    var recWait = peopleToWait(recPeople);
     qsText('ptBestSub', (useNow ? '现在' : lvRec.text) + ' · 预计等待约 ' + (recWait === 0 ? '无需排队' : recWait + ' 分钟'));
 
     // 当前人流（带瞬时波动，每轮都略有变化）
-    // 额外叠加一层细碎抖动，让数字每 2.5 秒都有变化
-    var jitter = (Math.random() - 0.5) * 2.4;
-    var people = crowdToPeople(curV, jitter);
-    var wait = peopleToWait(people);
-
+    var people = st.people;
+    var wait = st.wait;
     var peopleEl = document.getElementById('ptNowPeople');
     if (peopleEl) {
       var prev = parseInt(peopleEl.textContent, 10);
@@ -227,8 +261,8 @@
     var tip = '';
     if (useNow) {
       tip = '现在驿站人很少（' + lvNow.text + '），建议<b>立即前往</b>取件，基本无需排队。';
-    } else if (rec.avg < curV - 12) {
-      var save = Math.max(1, peopleToWait(crowdToPeople(curV, 0)) - recWait);
+    } else if (avg < curV - 12) {
+      var save = Math.max(1, wait - recWait);
       tip = '当前' + lvNow.text + '，建议在 <b>' + s + '</b> 之后前往，可少等约 <b>' + save + ' 分钟</b>。';
     } else {
       tip = '当前人流平稳，<b>' + s + ' - ' + e + '</b> 相对空闲，可按自己的时间安排。';
@@ -254,14 +288,17 @@
   function fullRefresh() {
     tickDrift();
     rec = recommend();
-    paintChart(rec);
-    paintHero(rec);
+    var st = solvedState(rec);
+    paintChart(rec, st);
+    paintHero(rec, st);
   }
 
   function quickPulse() {
-    // 高频轻量刷新：只动「当前人流」与等待时间，让它看起来实时
+    // 高频刷新：图表高亮、气泡标注、顶部文字共用同一份状态，避免彼此不一致
     if (!rec) { fullRefresh(); return; }
-    paintHero(rec);
+    var st = solvedState(rec);
+    paintChart(rec, st);
+    paintHero(rec, st);
   }
 
   buildChart();
@@ -274,9 +311,11 @@
   }, 2500);
 
   setInterval(function () {
+    tickDrift();
     rec = recommend();
-    paintChart(rec);
-    paintHero(rec);
+    var st = solvedState(rec);
+    paintChart(rec, st);
+    paintHero(rec, st);
   }, 30000);
 
   // 页面重新可见时立即刷新（切回标签页不会停留在旧数据）
