@@ -7,6 +7,32 @@ const cloud = WorkBuddyCloud.createWorkBuddyCloud({
 
 const db = cloud.database;
 
+// 线上站点需要 sharecode 才能访问。页面上所有站内 .html 链接统一补上该参数，
+// 否则跳转后会 403（看不到新页面）。
+(function patchInternalLinks() {
+  var search = location.search || '';
+  if (!search) return;
+  function fix() {
+    var as = document.querySelectorAll('a[href]');
+    for (var i = 0; i < as.length; i++) {
+      var a = as[i];
+      var href = a.getAttribute('href');
+      if (!href) continue;
+      // 只处理站内 .html 链接，跳过外链、锚点、javascript: 和已带参数的
+      if (/^(https?:)?\/\//i.test(href)) continue;
+      if (/^(#|javascript:|mailto:)/i.test(href)) continue;
+      if (!/\.html(\?|#|$)/i.test(href)) continue;
+      if (/[?&]sharecode=/.test(href)) continue;
+      a.setAttribute('href', href + (href.indexOf('?') >= 0 ? '&' : '?') + search.replace(/^\?/, ''));
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', fix);
+  } else {
+    fix();
+  }
+})();
+
 const STATUS_TEXT = { pending: '待取', picked: '已取', expired: '滞留', exception: '异常' };
 
 // 用户端三类快递状态：在途 / 代取件 / 已签收（供总览卡片使用）

@@ -6,13 +6,19 @@ let myParcels = [];          // 当前用户名下的包裹（供地图规划用
 let lastAccount = null;      // 当前用户账号（供总览身份码 / 三态统计用）
 
 // 静态站与 Flask 版链接前缀：静态站用 xxx.html，Flask 用 /xxx
+// 线上站点需要 sharecode 才能访问，跳转时必须带上，否则 403
+function scQuery() {
+  var q = location.search || '';
+  return q ? q.replace(/^\?/, '&') : '';
+}
 function mapLink(no) {
   var isStatic = /\.html$/i.test(location.pathname);
-  return (isStatic ? 'map.html?shelf=' : '/map?shelf=') + encodeURIComponent(no);
+  return (isStatic ? 'map.html?shelf=' : '/map?shelf=') + encodeURIComponent(no) + scQuery();
 }
 function staffLink() {
   var isStatic = /\.html$/i.test(location.pathname);
-  return isStatic ? 'staff.html' : '/staff';
+  var q = location.search || '';
+  return (isStatic ? 'staff.html' : '/staff') + q;
 }
 
 // ---- 首页总览：三类状态 + 身份码 ----
