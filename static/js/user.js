@@ -96,8 +96,8 @@ try {
 } catch (e) { console.warn('货架地图初始化失败：', e); }
 
 // 在货架地图上规划「我的待取包裹」最优取件路线
-const btnMapLocate = qs('btnMapLocate');
-if (btnMapLocate) btnMapLocate.onclick = function () {
+const btnMapPlan = qs('btnMapPlan') || qs('btnMapLocate');
+if (btnMapPlan) btnMapPlan.onclick = function () {
   if (!pickupMap) return;
   const pend = (myParcels || []).filter(function (p) {
     return p.status === 'pending' && p.shelf_no && ShelfMap.has(String(p.shelf_no));

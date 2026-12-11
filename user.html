@@ -135,6 +135,36 @@
       </div>
     </div>
 
+    <!-- 智能推荐取件时间 -->
+    <div class="card mt picktime-card">
+      <div class="flex-between">
+        <h2 style="margin:0;">⏰ 智能推荐取件时间</h2>
+        <span class="pt-live"><i></i>实时</span>
+      </div>
+      <p class="muted small">综合驿站实时人流与历史取件数据预测，为你推荐等待最短的取件时段。</p>
+
+      <div class="pt-hero mt">
+        <div class="pt-hero-left">
+          <div class="pt-hero-label">最佳取件时间</div>
+          <div class="pt-hero-time" id="ptBestTime">--:-- - --:--</div>
+          <div class="pt-hero-sub" id="ptBestSub">正在计算…</div>
+        </div>
+        <div class="pt-hero-right">
+          <div class="pt-now-label">当前驿站人流</div>
+          <div class="pt-now-num"><span id="ptNowPeople">—</span><em>人</em></div>
+          <div class="pt-now-wait" id="ptNowWait">预计等待 — 分钟</div>
+          <div class="pt-crowd-tag idle" id="ptCrowdTag">—</div>
+        </div>
+      </div>
+
+      <div class="pt-chart-head mt">
+        <span class="pt-chart-title">今日各时段拥挤度预测</span>
+        <span class="pt-updated" id="ptUpdated"></span>
+      </div>
+      <div class="pt-chart" id="ptChart"></div>
+      <div class="pt-tip" id="ptTip"></div>
+    </div>
+
     <!-- 取件地图与路线 -->
     <div class="card mt">
       <div class="flex-between">
@@ -204,6 +234,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="static/js/shelfmap-layout.js"></script>
   <script src="static/js/shelfmap.js"></script>
+  <script src="static/js/picktime.js"></script>
   <script src="static/js/user.js"></script>
 </body>
 </html>

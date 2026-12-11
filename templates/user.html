@@ -135,13 +135,45 @@
       </div>
     </div>
 
+    <!-- 智能推荐取件时间 -->
+    <div class="card mt picktime-card">
+      <div class="flex-between">
+        <h2 style="margin:0;">⏰ 智能推荐取件时间</h2>
+        <span class="pt-live"><i></i>实时</span>
+      </div>
+      <p class="muted small">综合驿站实时人流与历史取件数据预测，为你推荐等待最短的取件时段。</p>
+
+      <div class="pt-hero mt">
+        <div class="pt-hero-left">
+          <div class="pt-hero-label">最佳取件时间</div>
+          <div class="pt-hero-time" id="ptBestTime">--:-- - --:--</div>
+          <div class="pt-hero-sub" id="ptBestSub">正在计算…</div>
+        </div>
+        <div class="pt-hero-right">
+          <div class="pt-now-label">当前驿站人流</div>
+          <div class="pt-now-num"><span id="ptNowPeople">—</span><em>人</em></div>
+          <div class="pt-now-wait" id="ptNowWait">预计等待 — 分钟</div>
+          <div class="pt-crowd-tag idle" id="ptCrowdTag">—</div>
+        </div>
+      </div>
+
+      <div class="pt-chart-head mt">
+        <span class="pt-chart-title">今日各时段拥挤度预测</span>
+        <span class="pt-updated" id="ptUpdated"></span>
+      </div>
+      <div class="pt-chart" id="ptChart"></div>
+      <div class="pt-tip" id="ptTip"></div>
+    </div>
+
     <!-- 货架地图 -->
     <div class="card mt">
       <div class="flex-between">
-        <h2 style="margin:0;">⑤ 货架地图</h2>
-        <button class="btn sm" id="btnMapLocate">规划我的取件路线</button>
+        <h2 style="margin:0;">🗺️ 取件地图 · 多件最优路线</h2>
+        <button class="btn ghost sm" id="btnMapPlan">用我的待取包裹规划路线</button>
       </div>
-      <p class="muted small">底图为驿站真实平面图，货架编号 1~281 与图上红框一一对应。先在上方 ② 查到「我的包裹」，再点右上角按钮，系统会自动规划一条不穿越货架的最优取件路线，在地图上画出带序号的路径，并在右侧列出文字步骤与预计用时。</p>
+      <p class="muted small mt" style="margin-top:8px;">
+        查询到包裹后，地图会自动定位到你包裹所在的货架；有多件待取时，点右上角按钮即可算出最省路的取件顺序。
+      </p>
       <div id="shelfMap" class="mt"></div>
     </div>
 
@@ -202,6 +234,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="/static/js/shelfmap-layout.js"></script>
   <script src="/static/js/shelfmap.js"></script>
+  <script src="/static/js/picktime.js"></script>
   <script src="/static/js/user.js"></script>
 </body>
 </html>
