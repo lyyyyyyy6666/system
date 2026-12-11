@@ -65,6 +65,31 @@ function randHex(n) {
   return s;
 }
 
+// 安全插入：返回写入后的完整行。
+// 云库的 insert().select() 在唯一约束冲突等情况下 data 为 null（且不会自动重试），
+// 直接取 data[0] 会抛 “null is not an object”。这里统一处理：重试 + 明确报错。
+//   table   表名
+//   build   每次尝试都重新生成一行（用于刷新唯一字段，如 token / 码）
+//   retries 失败重试次数
+async function insertOne(table, build, retries) {
+  const max = (retries == null ? 3 : retries);
+  let lastErr = null;
+  for (let i = 0; i < max; i++) {
+    const row = typeof build === 'function' ? await build(i) : build;
+    const { data, error } = await db.from(table).insert(row).select();
+    if (!error && data && data.length) return data[0];
+    lastErr = error || { message: '写入未返回数据' };
+    // 非唯一冲突（如字段缺失、权限问题）重试也没用，直接抛出
+    const code = String(lastErr.code || '');
+    const msg = String(lastErr.message || '');
+    const isDup = code.indexOf('23505') >= 0 || /duplicate key|unique constraint/i.test(msg);
+    if (!isDup) break;
+  }
+  const e = new Error((lastErr && lastErr.message) || '写入失败');
+  e.code = lastErr && lastErr.code;
+  throw e;
+}
+
 // 生成 6 位取件码（跨表查重）
 async function genPickupCode() {
   for (;;) {

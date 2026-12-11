@@ -81,19 +81,18 @@ qs('btnRegister').onclick = async function () {
       if (exist && exist.length > 0) { showMsg('regMsg', '该运单号已入库，请勿重复登记', 'err'); return; }
     }
     const shelf = await assignShelf();
-    const code = await genPickupCode();
-    const qr = 'PK-' + randHex(16);
-    const { data: created, error } = await db.from('parcels').insert({
-      tracking_no: tracking_no || null,
-      recipient_name: recipient_name,
-      recipient_phone: recipient_phone,
-      shelf_no: shelf,
-      pickup_code: code,
-      qr_token: qr,
-      status: 'pending',
-    }).select();
-    if (error) { showMsg('regMsg', '登记失败：' + error.message, 'err'); return; }
-    const p = created[0];
+    // 每次重试都重新生成取件码与二维码 token，规避唯一约束冲突
+    const p = await insertOne('parcels', async function () {
+      return {
+        tracking_no: tracking_no || null,
+        recipient_name: recipient_name,
+        recipient_phone: recipient_phone,
+        shelf_no: shelf,
+        pickup_code: await genPickupCode(),
+        qr_token: 'PK-' + randHex(16),
+        status: 'pending',
+      };
+    });
     showMsg('regMsg', '');
     qs('regResult').classList.remove('hidden');
     qs('regCode').textContent = p.pickup_code;
@@ -103,7 +102,9 @@ qs('btnRegister').onclick = async function () {
     renderQR('regQr', p.qr_token, 140);
     qs('regTracking').value = ''; qs('regName').value = ''; qs('regPhone').value = '';
     loadParcels();
-  } catch (e) { showMsg('regMsg', '登记失败：' + (e.message || e), 'err'); }
+  } catch (e) {
+    showMsg('regMsg', '登记失败：' + (e.message || e), 'err');
+  }
 };
 
 qs('btnRegAgain').onclick = function () {

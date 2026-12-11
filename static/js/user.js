@@ -161,17 +161,23 @@ qs('btnBind').onclick = async function () {
         if (!accs || accs.length === 0) { showMsg('bindMsg', '身份码不存在，无法追加绑定', 'err'); return; }
         account = accs[0];
         const newPhones = (account.phones || []).concat([phone]);
-        const { data: up } = await db.from('accounts').update({ phones: newPhones }).eq('id', account.id).select();
-        account = up[0];
+        const { data: up, error: upErr } = await db.from('accounts')
+          .update({ phones: newPhones }).eq('id', account.id).select();
+        if (upErr) { showMsg('bindMsg', '追加绑定失败：' + (upErr.message || upErr), 'err'); return; }
+        // 少数情况下 update().select() 不回传数据，本地补全即可
+        account = (up && up.length) ? up[0] : Object.assign({}, account, { phones: newPhones });
         showMsg('bindMsg', '绑定成功，已追加到身份码 ' + account.identity_code, 'ok');
       } else {
-        const code = await genIdentityCode();
-        const { data: created } = await db.from('accounts').insert({
-          identity_code: code, identity_qr_token: 'UID-' + randHex(16),
-          name: name || phone, phones: [phone],
-        }).select();
-        account = created[0];
-        showMsg('bindMsg', '绑定成功（身份码 ' + code + '）', 'ok');
+        // 每次重试都重新生成身份码与二维码 token，规避唯一约束冲突
+        account = await insertOne('accounts', async function () {
+          return {
+            identity_code: await genIdentityCode(),
+            identity_qr_token: 'UID-' + randHex(16),
+            name: name || phone,
+            phones: [phone],
+          };
+        });
+        showMsg('bindMsg', '绑定成功（身份码 ' + account.identity_code + '）', 'ok');
       }
     }
 
@@ -186,7 +192,9 @@ qs('btnBind').onclick = async function () {
     // 顶部总览：身份码 + 三类状态（绑定后立即拉取该账号包裹）
     renderOverview(account, []);
     loadMine();
-  } catch (e) { showMsg('bindMsg', '操作失败：' + (e.message || e), 'err'); }
+  } catch (e) {
+    showMsg('bindMsg', '绑定失败：' + (e.message || e), 'err');
+  }
 };
 
 // ---- ② 我的包裹（一键查件）----
