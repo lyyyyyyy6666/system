@@ -9,13 +9,10 @@
 <body>
   <header class="topbar">
     <div class="brand"><span class="logo">驿</span> 驿站取件系统 · 店员端</div>
-    <nav class="nav">
-      <a href="user.html">用户端</a>
-      <a href="map.html">货架地图</a>
-      <a href="staff.html" class="active">店员端</a>
-      <a href="admin.html">管理端</a>
-      <a href="display.html">大屏</a>
-    </nav>
+    <div class="flex">
+      <span class="muted small" id="staffTopName" style="margin-right:10px;"></span>
+      <button class="btn ghost sm" id="btnLogoutTop">退出</button>
+    </div>
   </header>
 
   <!-- 登录 -->
@@ -117,17 +114,24 @@
       </div>
     </div>
 
-    <!-- 异常工单 -->
+    <!-- 诉求消息中心（用户端丢件/错件/破损等反馈） -->
     <div class="card mt">
       <div class="flex-between">
-        <h2 style="margin:0;">④ 异常工单</h2>
+        <h2 style="margin:0;">④ 用户诉求消息</h2>
         <button class="btn ghost sm" id="btnRefreshEx">刷新</button>
       </div>
-      <div class="mt" style="overflow-x:auto;">
-        <table>
-          <thead><tr><th>#</th><th>取件码</th><th>收件人</th><th>类型</th><th>描述</th><th>状态</th><th>操作</th></tr></thead>
-          <tbody id="exTbody"></tbody>
-        </table>
+      <p class="muted small">用户端提交的丢件、错件、破损、其他问题会实时汇总到这里，处理完成后归入「已处理」。</p>
+
+      <div class="tabs mt">
+        <button class="tab-btn active" data-tab="open">待处理 <span class="tab-badge" id="cntOpen">0</span></button>
+        <button class="tab-btn" data-tab="resolved">已处理 <span class="tab-badge gray" id="cntResolved">0</span></button>
+      </div>
+
+      <div class="mt" id="exOpenWrap">
+        <div class="ex-list" id="exOpenList"></div>
+      </div>
+      <div class="mt hidden" id="exResolvedWrap">
+        <div class="ex-list" id="exResolvedList"></div>
       </div>
     </div>
   </div>

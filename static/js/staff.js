@@ -1,12 +1,44 @@
 // 店员端逻辑（纯前端 + 云数据库）
 const ROLE_KEY = 'pickgo_role';
-const EX_TYPE = { not_found: '未找到', repeat_pick: '重复取件', damaged: '破损', other: '其他' };
+// 用户诉求类型（对应 user.html 的 exType 下拉，覆盖丢件/错件等场景）
+const EX_TYPE = {
+  not_found: '丢件 / 未找到',
+  wrong_item: '错件 / 拿错包裹',
+  repeat_pick: '重复取件',
+  damaged: '包裹破损',
+  other: '其他问题',
+};
+// 类型标签配色
+const EX_TYPE_CLASS = {
+  not_found: 'ex-t-notfound',
+  wrong_item: 'ex-t-wrong',
+  repeat_pick: 'ex-t-repeat',
+  damaged: 'ex-t-damaged',
+  other: 'ex-t-other',
+};
 
 function logout() {
   localStorage.removeItem(ROLE_KEY);
   qs('workBox').classList.add('hidden');
   qs('loginBox').classList.remove('hidden');
+  if (qs('staffTopName')) qs('staffTopName').textContent = '';
 }
+
+// 进入页面：已登录则直达工作台，否则显示登录框
+(function bootStaff() {
+  const saved = localStorage.getItem(ROLE_KEY);
+  if (saved) {
+    qs('loginBox').classList.add('hidden');
+    qs('workBox').classList.remove('hidden');
+    qs('staffName').textContent = saved;
+    if (qs('staffTopName')) qs('staffTopName').textContent = saved + ' 已登录';
+    loadParcels();
+    loadExceptions();
+  } else {
+    qs('workBox').classList.add('hidden');
+    qs('loginBox').classList.remove('hidden');
+  }
+})();
 
 // ---- 登录（课程演示：前端密码校验；生产应改用云服务 Auth）----
 qs('btnLogin').onclick = function () {
@@ -20,11 +52,16 @@ qs('btnLogin').onclick = function () {
   qs('loginBox').classList.add('hidden');
   qs('workBox').classList.remove('hidden');
   qs('staffName').textContent = username || '店员';
+  if (qs('staffTopName')) qs('staffTopName').textContent = (username || '店员') + ' 已登录';
   loadParcels();
   loadExceptions();
 };
 
 qs('btnLogout').onclick = logout;
+if (qs('btnLogoutTop')) qs('btnLogoutTop').onclick = function () {
+  logout();
+  if (qs('staffTopName')) qs('staffTopName').textContent = '';
+};
 
 // ---- 入库登记 ----
 qs('btnRegister').onclick = async function () {
@@ -163,37 +200,115 @@ async function loadParcels() {
 qs('btnFilter').onclick = loadParcels;
 qs('filterStatus').onchange = loadParcels;
 
-// ---- 异常工单 ----
+// ---- 用户诉求消息（待处理 / 已处理）----
+let exCache = [];
+
 async function loadExceptions() {
   const { data } = await db.from('exceptions').select('*').order('id', { ascending: false });
-  const tbody = qs('exTbody');
-  tbody.innerHTML = '';
-  (data || []).forEach(function (ex) {
-    const tr = document.createElement('tr');
-    let op = '';
-    if (ex.status === 'open') {
-      op = '<button class="btn sm" onclick="resolveEx(' + ex.id + ')">处理</button>';
-    }
-    tr.innerHTML =
-      '<td class="muted">#' + ex.id + '</td>' +
-      '<td>—</td>' +
-      '<td>—</td>' +
-      '<td>' + (EX_TYPE[ex.type] || ex.type) + '</td>' +
-      '<td class="small muted">' + (ex.description || '') + '</td>' +
-      '<td><span class="tag ' + (ex.status === 'open' ? 'open' : 'resolved') + '">' +
-      (ex.status === 'open' ? '待处理' : '已处理') + '</span></td>' +
-      '<td>' + op + '</td>';
-    tbody.appendChild(tr);
+  const list = data || [];
+
+  // 关联包裹信息（取件码 / 收件人 / 手机 / 货架）
+  const ids = list.map(function (e) { return e.parcel_id; }).filter(Boolean);
+  const parcelMap = {};
+  if (ids.length) {
+    const { data: ps } = await db.from('parcels').select('*').in('id', ids);
+    (ps || []).forEach(function (p) { parcelMap[p.id] = p; });
+  }
+  exCache = list.map(function (e) { return { ex: e, p: parcelMap[e.parcel_id] || null }; });
+
+  const open = exCache.filter(function (r) { return r.ex.status === 'open'; });
+  const resolved = exCache.filter(function (r) { return r.ex.status !== 'open'; });
+
+  qs('cntOpen').textContent = open.length;
+  qs('cntResolved').textContent = resolved.length;
+
+  renderExList('exOpenList', open, true);
+  renderExList('exResolvedList', resolved, false);
+}
+
+function exTime(v) {
+  if (!v) return '';
+  try { return new Date(v).toLocaleString(); } catch (e) { return v; }
+}
+
+function renderExList(elId, rows, canResolve) {
+  const box = qs(elId);
+  if (!box) return;
+  if (!rows.length) {
+    box.innerHTML = '<p class="muted small">' +
+      (canResolve ? '暂无待处理诉求，一切正常 ✓' : '暂无已处理记录') + '</p>';
+    return;
+  }
+  let html = '';
+  rows.forEach(function (r) {
+    const ex = r.ex, p = r.p;
+    const typeText = EX_TYPE[ex.type] || ex.type || '其他';
+    const typeClass = EX_TYPE_CLASS[ex.type] || 'ex-t-other';
+    html += '<div class="ex-item' + (canResolve ? ' is-open' : '') + '">' +
+      '<div class="ex-head">' +
+        '<span class="ex-type ' + typeClass + '">' + typeText + '</span>' +
+        '<span class="ex-id muted small">诉求 #' + ex.id + '</span>' +
+        (ex.created_at ? '<span class="ex-time muted small">' + exTime(ex.created_at) + '</span>' : '') +
+      '</div>' +
+      '<div class="ex-desc">' + (ex.description ? escapeHtml(ex.description) : '<span class="muted">（用户未填写描述）</span>') + '</div>' +
+      '<div class="ex-meta">' +
+        (p ? ('<span>收件人 <b>' + escapeHtml(p.recipient_name || '—') + '</b></span>' +
+              '<span>手机 <b>' + (p.recipient_phone || '—') + '</b></span>' +
+              '<span>货架 <b>' + (p.shelf_no || '—') + '</b></span>' +
+              '<span>取件码 <b>' + (p.pickup_code || '—') + '</b></span>')
+           : '<span class="muted">关联包裹已不存在</span>') +
+      '</div>' +
+      (canResolve
+        ? '<div class="ex-ops"><button class="btn sm" onclick="resolveEx(' + ex.id + ')">标记已处理</button></div>'
+        : '<div class="ex-ops"><span class="tag resolved">已处理</span>' +
+          '<button class="btn ghost sm" onclick="reopenEx(' + ex.id + ')">重新打开</button></div>') +
+      '</div>';
   });
+  box.innerHTML = html;
+}
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 async function resolveEx(id) {
   await db.from('exceptions').update({ status: 'resolved' }).eq('id', id);
+  // 诉求处理完毕，包裹恢复为待取
+  const row = exCache.filter(function (r) { return r.ex.id === id; })[0];
+  if (row && row.ex.parcel_id) {
+    await db.from('parcels').update({ status: 'pending' }).eq('id', row.ex.parcel_id);
+  }
+  loadExceptions();
+  loadParcels();
+}
+
+async function reopenEx(id) {
+  await db.from('exceptions').update({ status: 'open' }).eq('id', id);
+  const row = exCache.filter(function (r) { return r.ex.id === id; })[0];
+  if (row && row.ex.parcel_id) {
+    await db.from('parcels').update({ status: 'exception' }).eq('id', row.ex.parcel_id);
+  }
   loadExceptions();
   loadParcels();
 }
 
 qs('btnRefreshEx').onclick = loadExceptions;
+
+// Tab 切换
+(function bindExTabs() {
+  const btns = document.querySelectorAll('.tab-btn');
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      btns.forEach(function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      const tab = b.getAttribute('data-tab');
+      qs('exOpenWrap').classList.toggle('hidden', tab !== 'open');
+      qs('exResolvedWrap').classList.toggle('hidden', tab !== 'resolved');
+    });
+  });
+})();
 
 // ---- 同步订单（模拟自动导入）----
 qs('btnSyncOrders').onclick = async function () {
