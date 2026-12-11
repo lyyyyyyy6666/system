@@ -22,6 +22,14 @@ function logout() {
   qs('workBox').classList.add('hidden');
   qs('loginBox').classList.remove('hidden');
   if (qs('staffTopName')) qs('staffTopName').textContent = '';
+  if (qs('staffTopBar')) qs('staffTopBar').classList.add('hidden');
+}
+
+// 顶部栏（身份 + 退出）只在已登录时显示
+function setTopBar(show, name) {
+  if (!qs('staffTopBar')) return;
+  qs('staffTopBar').classList.toggle('hidden', !show);
+  if (qs('staffTopName')) qs('staffTopName').textContent = show ? (name + ' 已登录') : '';
 }
 
 // 进入页面：已登录则直达工作台，否则显示登录框
@@ -31,12 +39,13 @@ function logout() {
     qs('loginBox').classList.add('hidden');
     qs('workBox').classList.remove('hidden');
     qs('staffName').textContent = saved;
-    if (qs('staffTopName')) qs('staffTopName').textContent = saved + ' 已登录';
+    setTopBar(true, saved);
     loadParcels();
     loadExceptions();
   } else {
     qs('workBox').classList.add('hidden');
     qs('loginBox').classList.remove('hidden');
+    setTopBar(false);
   }
 })();
 
@@ -52,16 +61,13 @@ qs('btnLogin').onclick = function () {
   qs('loginBox').classList.add('hidden');
   qs('workBox').classList.remove('hidden');
   qs('staffName').textContent = username || '店员';
-  if (qs('staffTopName')) qs('staffTopName').textContent = (username || '店员') + ' 已登录';
+  setTopBar(true, username || '店员');
   loadParcels();
   loadExceptions();
 };
 
 qs('btnLogout').onclick = logout;
-if (qs('btnLogoutTop')) qs('btnLogoutTop').onclick = function () {
-  logout();
-  if (qs('staffTopName')) qs('staffTopName').textContent = '';
-};
+if (qs('btnLogoutTop')) qs('btnLogoutTop').onclick = logout;
 
 // ---- 入库登记 ----
 qs('btnRegister').onclick = async function () {
