@@ -122,7 +122,18 @@ function renderQR(elId, token, size) {
 }
 
 // 模拟订单源：给某个手机号「同步」一批各平台快递
+// shelf_no 可显式指定（演示「多件最优路线」时把包裹分散到驿站不同区域）；
+// 不指定则按「待取最少」自动分配。status 缺省为 pending。
+const DEMO_PHONE = '13800000001';
 const MOCK_PARCELS = {
+  [DEMO_PHONE]: [
+    { tracking_no: 'SF-2026121001', platform: '顺丰', recipient_name: '张伟', shelf_no: '245' },
+    { tracking_no: 'JD-2026121002', platform: '京东', recipient_name: '张伟', shelf_no: '8' },
+    { tracking_no: 'ZT-2026121003', platform: '中通', recipient_name: '张伟', shelf_no: '137' },
+    { tracking_no: 'YT-2026121004', platform: '圆通', recipient_name: '张伟', shelf_no: '197' },
+    { tracking_no: 'YD-2026121005', platform: '韵达', recipient_name: '张伟', shelf_no: '301' },
+    { tracking_no: 'PDD-2026121006', platform: '拼多多', recipient_name: '张伟', shelf_no: '64', status: 'picked' },
+  ],
   '13800000002': [
     { tracking_no: 'JD-2026120801', platform: '京东', recipient_name: '李娜' },
     { tracking_no: 'PDD-2026120801', platform: '拼多多', recipient_name: '李娜' },
@@ -139,17 +150,20 @@ async function syncByPhone(phone, name) {
   for (const it of items) {
     const { data: exist } = await db.from('parcels').select('id').eq('tracking_no', it.tracking_no);
     if (exist && exist.length > 0) continue;
-    const shelf = await assignShelf();
+    // 显式指定货架优先；否则自动分配
+    const shelf = it.shelf_no ? String(it.shelf_no) : await assignShelf();
     const code = await genPickupCode();
-    const { error } = await db.from('parcels').insert({
+    const row = {
       tracking_no: it.tracking_no,
       recipient_name: it.recipient_name || name || phone,
       recipient_phone: phone,
       shelf_no: shelf,
       pickup_code: code,
       qr_token: 'PK-' + randHex(16),
-      status: 'pending',
-    });
+      status: it.status || 'pending',
+    };
+    if (row.status === 'picked') row.picked_at = new Date().toISOString();
+    const { error } = await db.from('parcels').insert(row);
     if (!error) created++;
   }
   return created;

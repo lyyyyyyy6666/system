@@ -555,3 +555,10 @@ tr:hover td { background: #f7fbff; }
   padding: 10px 14px; border-radius: 0 8px 8px 0; color: #2d4a6b;
 }
 .pt-tip b { color: var(--primary); }
+
+/* 演示数据提示 */
+.demo-tip {
+  margin: 0 0 12px; padding: 9px 12px; border-radius: 8px;
+  background: #fffbea; border: 1px solid #f5e6a8; color: #7a5d00; font-size: 13px; line-height: 1.7;
+}
+.demo-tip b { color: #b7791f; }
