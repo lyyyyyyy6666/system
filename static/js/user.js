@@ -33,6 +33,9 @@ function staffLink() {
     document.querySelectorAll('.tab-pane').forEach(function (pane) {
       pane.classList.toggle('hidden', pane.getAttribute('data-tab') !== tab);
     });
+    // 「异常反馈」页不显示取件总览
+    var overview = document.querySelector('.overview-card');
+    if (overview) overview.classList.toggle('hidden', tab === 'feedback');
   }
   links.forEach(function (a) {
     a.addEventListener('click', function () { activate(a.getAttribute('data-tab-link')); });
