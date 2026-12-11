@@ -21,6 +21,26 @@ function staffLink() {
   return (isStatic ? 'staff.html' : '/staff') + q;
 }
 
+// ---- 顶部页签：我的 / 快递查询 / 异常反馈（各模块归入对应页签，店员端为登录入口）----
+(function bindUserTabs() {
+  var links = document.querySelectorAll('[data-tab-link]');
+  if (!links.length) return;
+  var NAMES = ['mine', 'query', 'feedback'];
+  function activate(tab) {
+    links.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('data-tab-link') === tab);
+    });
+    document.querySelectorAll('.tab-pane').forEach(function (pane) {
+      pane.classList.toggle('hidden', pane.getAttribute('data-tab') !== tab);
+    });
+  }
+  links.forEach(function (a) {
+    a.addEventListener('click', function () { activate(a.getAttribute('data-tab-link')); });
+  });
+  var init = (location.hash || '').replace('#', '');
+  activate(NAMES.indexOf(init) >= 0 ? init : 'mine');
+})();
+
 // ---- 首页总览：三类状态 + 身份码 ----
 function renderOverview(account, parcels) {
   var list = parcels || [];

@@ -258,6 +258,16 @@ tr:hover td { background: #f7fbff; }
   background: linear-gradient(135deg, #eaf3ff 0%, #f6fbff 100%);
   border-color: #cfe0f5;
 }
+.overview-card > .flex-between > h2 { font-size: 18px; font-weight: 700; letter-spacing: .5px; }
+
+/* 顶部页签：当前页带下划线 */
+.user-tabs a { position: relative; padding: 6px 2px; font-size: 15px; }
+.user-tabs a.active { font-weight: 700; }
+.user-tabs a.active::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -8px; height: 3px;
+  border-radius: 2px; background: var(--primary);
+}
+#navStaffGate.active::after { display: none; }
 .phase-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 @media (max-width: 620px) { .phase-grid { grid-template-columns: 1fr; } }
 .phase-item {
@@ -266,11 +276,21 @@ tr:hover td { background: #f7fbff; }
   transition: transform .12s, box-shadow .12s;
 }
 .phase-item:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(43,108,176,.12); }
-.phase-num { font-size: 30px; font-weight: 700; line-height: 1.1; }
-.phase-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.phase-num { font-size: 36px; font-weight: 700; line-height: 1.1; }
+.phase-label {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  font-size: 15px; font-weight: 600; color: #4a5568; margin-top: 6px;
+}
+/* 用色点替代表情，颜色与数字一致 */
+.phase-label::before {
+  content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: 0 0 auto;
+}
 .phase-transit .phase-num { color: #f2994a; }
 .phase-proxy .phase-num { color: #2d9cdb; }
 .phase-signed .phase-num { color: #27ae60; }
+.phase-transit .phase-label::before { background: #f2994a; }
+.phase-proxy .phase-label::before { background: #2d9cdb; }
+.phase-signed .phase-label::before { background: #27ae60; }
 .phase-item.active { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(43,108,176,.15); }
 .phase-detail { margin-top: 14px; }
 .phase-detail .pd-row {
@@ -291,7 +311,7 @@ tr:hover td { background: #f7fbff; }
   font-size: 34px; font-weight: 700; letter-spacing: 8px; color: var(--primary);
   font-variant-numeric: tabular-nums; line-height: 1;
 }
-.identity-hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+.identity-hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
 .identity-empty { color: var(--muted); font-size: 13px; }
 
 /* 店员端登录弹层 */
